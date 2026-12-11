@@ -11,7 +11,7 @@
 3. 命令行运行：
    - 图形：`& "..\tools\Godot4.7.2\Godot_v4.7.2-stable_win64.exe" --path "C:\Files\XingyuanProject\Xingyuan"`
    - 控制台（带日志）：`& "..\tools\Godot4.7.2\Godot_v4.7.2-stable_win64_console.exe" --path "C:\Files\XingyuanProject\Xingyuan"`
-   - 链路自检：在上述命令后加 `--smoke`（场景启动后自动执行 un_smoke_test()，通过打印 [SMOKE] RESULT: PASS，失败退出码 1）。
+   - 链路自检：在上述命令后加 `--smoke`（场景启动后自动执行 run_smoke_test()，通过打印 [SMOKE] RESULT: PASS，失败退出码 1）。
 
 > 已在本机用 Godot 4.7.2-stable 完成编译与运行验证：8 个 autoload 与全部脚本编译通过，主场景正常渲染，序章与开发面板无运行时报错。引擎路径 ../tools/Godot4.7.2/。
 

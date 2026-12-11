@@ -39,3 +39,6 @@ tools/godot_*.zip
 tools/*.zip
 # GitHub 登录/上传过程临时文件全部不入库
 tools/*
+# Python 编译缓存（galgame 原版保留，仅不入库）
+__pycache__/
+*.py[cod]
