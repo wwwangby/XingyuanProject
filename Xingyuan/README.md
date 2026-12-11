@@ -102,5 +102,6 @@ Xingyuan/
 
 - 2026-12-11：完成 Godot 4.7 工程骨架、8 个 autoload、数据驱动校园主场景、序章/章节/触发器链路、事件台词链路、F9 开发工具增强、本 README。
 - 2026-12-11（运行验证）：随项目内置 Godot 4.7.2-stable 引擎；修复 GDScript 编译错误（Variant 推断、缩进、RouteModule 残留、DebugPanel API）；修复章节路径重复拼接；加入校园俯视背景图；调试面板默认隐藏、F9 映射；新增 启动星缘.bat / 启动星缘_调试.bat。
+- 2026-12-11（收尾修复）：修正 --smoke 自检说明中 run_smoke_test() 被换行符吞掉首字母的文档错误（实际函数与自检均已验证 PASS）；将 galgame/ 原版自带的 38 个 __pycache__/*.pyc 编译缓存从版本控制移除（物理文件保留，.gitignore 新增 __pycache__/ 与 *.py[cod]）。
 
 > 说明：Godot 4.7.2 引擎二进制体积较大，未纳入 Git 仓库。若从 GitHub clone 后 tools/Godot4.7.2/ 不存在，请从 https://godotengine.org/download 下载 Godot 4.7.2 Windows 64 位，把 Godot_v4.7.2-stable_win64.exe 与 _console.exe 放到该目录；或直接用系统已安装的 Godot 打开 Xingyuan/project.godot 按 F5。当前工作区已内置引擎，双击 bat 即可运行。
