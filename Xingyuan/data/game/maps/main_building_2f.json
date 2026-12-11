@@ -1,0 +1,94 @@
+{
+  "id": "main_building_2f",
+  "name": "主教学楼 · 2 楼图书馆",
+  "layer": "主教学楼 · 二层 · 图书馆",
+  "world_size": [1280, 720],
+  "spawn": [110, 120],
+  "background_color": [232, 222, 205],
+  "interior": {
+    "room": [40, 60, 1200, 600],
+    "courtyard": [460, 220, 360, 300],
+    "courtyard_walls": [
+      [440, 200, 400, 20],
+      [440, 520, 400, 20],
+      [440, 200, 20, 340],
+      [820, 200, 20, 340]
+    ],
+    "doors": [
+      [160, 220, 120, 40], [1000, 220, 120, 40],
+      [160, 600, 120, 40], [1000, 600, 120, 40]
+    ],
+    "lines": [[[80, 180], [1200, 180], 3], [[80, 560], [1200, 560], 3]]
+  },
+  "collision_boxes": [
+    [180, 240, 240, 50], [180, 340, 240, 50], [180, 440, 240, 50],
+    [860, 240, 240, 50], [860, 340, 240, 50], [860, 440, 240, 50]
+  ],
+  "triggers": [
+    {
+      "id": "go_to_1f",
+      "rect": [60, 80, 100, 80],
+      "label": "楼梯 · 下 1 楼",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {"type": "map", "id": "map:main_building"},
+        {"type": "spawn", "value": [110, 120]}
+      ]
+    },
+    {
+      "id": "npc_librarian",
+      "kind": "npc",
+      "rect": [600, 545, 48, 64],
+      "label": "图书管理员",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {"type": "chapter", "id": "chapter:librarian_talk"},
+        {"type": "stat", "op": "add", "stat": "wisdom", "value": 2},
+        {"type": "mark_triggered", "id": "npc_librarian"}
+      ]
+    },
+    {
+      "id": "trig_bookshelf_1",
+      "rect": [120, 200, 50, 40],
+      "label": "文学书架",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {"type": "stat", "op": "add", "stat": "wisdom", "value": 1}
+      ]
+    },
+    {
+      "id": "trig_bookshelf_2",
+      "rect": [1100, 200, 50, 40],
+      "label": "科学书架",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {"type": "stat", "op": "add", "stat": "wisdom", "value": 2}
+      ]
+    },
+    {
+      "id": "trig_bookshelf_3",
+      "rect": [120, 450, 50, 40],
+      "label": "历史书架",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {"type": "stat", "op": "add", "stat": "charisma", "value": 1}
+      ]
+    },
+    {
+      "id": "trig_reading_desk",
+      "rect": [400, 400, 60, 40],
+      "label": "阅读桌",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {"type": "stat", "op": "add", "stat": "wisdom", "value": 1},
+        {"type": "stat", "op": "add", "stat": "hp", "value": 5}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+; Engine configuration file.
+; Godot 4.7.X — Xingyuan / 星缘 (migrated from Godot 3.5.3; originals kept in .godot3_backup)
+
+config_version=5
+
+[application]
+
+config/name="星缘"
+config/description="横版 2D 像素校园 galgame 骨架：JSON 驱动剧情 + 状态驱动事件 + 双时钟"
+run/main_scene="res://scenes/campus/CampusScene.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+
+GameState="*res://autoload/GameState.gd"
+TimeManager="*res://autoload/TimeManager.gd"
+DialogueManager="*res://autoload/DialogueManager.gd"
+StatusEffectManager="*res://autoload/StatusEffectManager.gd"
+EventManager="*res://autoload/EventManager.gd"
+SaveManager="*res://autoload/SaveManager.gd"
+StoryManager="*res://autoload/StoryManager.gd"
+MapManager="*res://autoload/MapManager.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/default_clear_color=Color(0.13, 0.13, 0.16, 1)
+textures/canvas_textures/default_texture_filter=0
+[input]
+
+ui_debug_panel={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":4194342,"key_label":0,"unicode":0,"echo":false,"script":null)]
+}

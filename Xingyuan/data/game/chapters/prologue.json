@@ -1,0 +1,85 @@
+{
+  "id": "prologue",
+  "title": "序章 · 相遇的校园",
+  "start_node": "n1",
+  "next": "map:campus_main",
+  "return_to": "map",
+  "nodes": {
+    "n1": {
+      "speaker": "旁白",
+      "portrait": null,
+      "background": "bg/school_gate",
+      "text": "春日的午后，樱花瓣被暖风卷到半空中，旋着，落在新刷的校门牌匾上。",
+      "next": "n2",
+      "on_enter": [
+        {"type": "stats_enable"},
+        {"type": "stat", "op": "set", "stat": "hp", "value": 100}
+      ]
+    },
+    "n2": {
+      "speaker": "我",
+      "portrait": "sprite/hero_default",
+      "text": "（星缘学院……从今天起，这里就是我的新起点了。）",
+      "next": "n3"
+    },
+    "n3": {
+      "speaker": "？？？",
+      "portrait": "sprite/senpai_wave",
+      "text": "同学，你是新生吧？需要帮忙搬行李吗？",
+      "next": "n4"
+    },
+    "n4": {
+      "speaker": "我",
+      "portrait": "sprite/hero_default",
+      "text": "啊，谢谢学姐！我自己来就可以……",
+      "next": "choice"
+    },
+    "choice": {
+      "speaker": "旁白",
+      "portrait": null,
+      "text": "你要怎么回应这位主动上前搭话的学姐？",
+      "options": [
+        {
+          "text": "坚持自己搬行李，礼貌告辞",
+          "next": "n5a",
+          "effects": [
+            {"type": "stat", "op": "add", "stat": "wisdom", "value": 3},
+            {"type": "flag", "key": "prologue_route", "value": "independent"}
+          ]
+        },
+        {
+          "text": "开心地接受帮助，和学姐边走边聊",
+          "next": "n5b",
+          "effects": [
+            {"type": "stat", "op": "add", "stat": "charisma", "value": 3},
+            {"type": "flag", "key": "prologue_route", "value": "friendly"}
+          ]
+        }
+      ]
+    },
+    "n5a": {
+      "speaker": "学姐",
+      "portrait": "sprite/senpai_smile",
+      "text": "嗯，真可靠呢。如果在学院里迷路了，可以来学生会找我哦，我是二年级的林学姐。",
+      "next": "n6"
+    },
+    "n5b": {
+      "speaker": "学姐",
+      "portrait": "sprite/senpai_happy",
+      "text": "哈哈，真乖！我是二年级的林学姐，负责接待新生。学院里有什么不懂的，尽管来找我。",
+      "next": "n6"
+    },
+    "n6": {
+      "speaker": "旁白",
+      "portrait": null,
+      "text": "远处的钟楼响起了下午三点的钟声。学生们的笑谈声、远处社团活动的鼓声，慢慢把你包围进了学院的日常之中。",
+      "next": "n7"
+    },
+    "n7": {
+      "speaker": "我",
+      "portrait": "sprite/hero_default",
+      "text": "（……嗯，这一定会是，一段全新的，属于我的故事。）",
+      "next": null
+    }
+  }
+}

@@ -1,0 +1,41 @@
+# Godot 4 缓存/导入产物
+**/.godot/
+**/.import/
+*.import
+
+# 临时脚本与探针
+_*.py
+docs/_*.md
+docs/_probe/
+
+# 备份与压缩包
+*.7z
+*.zip
+*.tar.bz2
+tools/PortableGit-*.exe
+
+# 便携版 Git 解压目录（体积大，按需纳入版本控制）
+tools/PortableGit/
+
+# 系统/编辑器
+Thumbs.db
+.DS_Store
+*.swp
+# 迁移/校验临时产物
+_*.txt
+_recovered_gd/
+# Godot 引擎与运行日志（体积大，不入库）
+tools/Godot4.7.2/
+tools/godot_*.log
+tools/godot_final*.png
+tools/godot_screen*.png
+tools/PortableGit/
+tools/PortableGit-*.7z.exe
+tools/gh_pat.txt
+tools/godot_part*.bin
+tools/godot_part_*.txt
+tools/godot_releases.json
+tools/godot_*.zip
+tools/*.zip
+# GitHub 登录/上传过程临时文件全部不入库
+tools/*

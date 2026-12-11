@@ -1,0 +1,14 @@
+{
+  "id": "start_class_selfintroduce",
+  "title": "班上（第一天）",
+  "start_node": "n1",
+  "next": null,
+  "return_to": "map",
+  "nodes": {
+    "n1": {
+      "speaker": "旁白",
+      "text": "（新章节的第一句话。）",
+      "next": null
+    }
+  }
+}

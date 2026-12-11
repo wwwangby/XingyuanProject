@@ -1,0 +1,14 @@
+{
+  "id": "researcher_talk",
+  "title": "实验楼 · 研究员",
+  "start_node": "start",
+  "return_to": "map",
+  "nodes": {
+    "start": {
+      "speaker": "研究员",
+      "portrait": "sprite/researcher",
+      "text": "实验楼今天开放参观，不过请不要触碰桌上的仪器——尤其是那个会闪蓝灯的装置。小心，它会给你的智力“加分”，但体力会“减分”。",
+      "next": null
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "classmate_lin_talk",
+  "title": "101 教室 · 林同学",
+  "start_node": "start",
+  "next": null,
+  "return_to": "map",
+  "nodes": {
+    "start": {
+      "speaker": "林同学",
+      "text": "听说校园里最近有很多有趣的活动。下课后一起去看看吧，和你聊天很开心。",
+      "next": null
+    }
+  }
+}

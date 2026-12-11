@@ -1,0 +1,10 @@
+{
+  "pre_episode_family": {
+    "title": "前日谈·鸽子家族",
+    "unlock_condition": [
+      { "type": "chapter", "value": ">=2" },
+      { "type": "flag", "value": "met_xingying_sister" }
+    ],
+    "pages": []
+  }
+}

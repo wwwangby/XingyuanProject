@@ -1,0 +1,86 @@
+{
+  "id": "main_building",
+  "name": "主教学楼 · 楼内",
+  "layer": "主教学楼 · 分场景 · 一层走廊",
+  "world_size": [1280, 720],
+  "spawn": [620, 580],
+  "background_color": [241, 229, 215],
+  "interior": {
+    "room": [40, 60, 1200, 600],
+    "courtyard": [460, 220, 360, 300],
+    "courtyard_walls": [
+      [440, 200, 400, 20],
+      [440, 520, 400, 20],
+      [440, 200, 20, 340],
+      [820, 200, 20, 340]
+    ],
+    "doors": [
+      [160, 220, 120, 40], [1000, 220, 120, 40],
+      [160, 600, 120, 40], [1000, 600, 120, 40]
+    ],
+    "lines": [[[80, 180], [1200, 180], 3], [[80, 560], [1200, 560], 3]]
+  },
+  "collision_boxes": [
+    [300, 210, 260, 24],
+    [720, 210, 260, 24],
+    [300, 500, 260, 24],
+    [720, 500, 260, 24]
+  ],
+  "triggers": [
+    {
+      "id": "exit_to_campus",
+      "rect": [600, 630, 120, 80],
+      "label": "出门 · 返回校园",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {"type": "map", "id": "map:campus_main"},
+        {"type": "spawn", "value": [1040, 660]}
+      ]
+    },
+    {
+      "id": "npc_librarian",
+      "kind": "npc",
+      "rect": [150, 545, 48, 64],
+      "label": "图书管理员",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {"type": "chapter", "id": "chapter:librarian_talk"},
+        {"type": "stat", "op": "add", "stat": "wisdom", "value": 2},
+        {"type": "mark_triggered", "id": "npc_librarian"}
+      ]
+    },
+    {
+      "id": "npc_council",
+      "kind": "npc",
+      "rect": [1080, 545, 48, 64],
+      "label": "学生会成员",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {"type": "chapter", "id": "chapter:council_talk"},
+        {"type": "stat", "op": "add", "stat": "charisma", "value": 2},
+        {"type": "mark_triggered", "id": "npc_council"}
+      ]
+    },
+    {
+      "id": "enter_classroom_101",
+      "kind": "door",
+      "rect": [300, 220, 160, 64],
+      "label": "进入 101 教室",
+      "active": true,
+      "repeatable": true,
+      "actions": [{"type": "classroom", "id": "map:classroom_main"}]
+    },
+    {
+      "id": "enter_classroom_102",
+      "kind": "door",
+      "rect": [820, 220, 160, 64],
+      "label": "进入 102 教室",
+      "active": true,
+      "repeatable": true,
+      "actions": [{"type": "classroom", "id": "map:classroom_main"}]
+    }
+  ]
+}

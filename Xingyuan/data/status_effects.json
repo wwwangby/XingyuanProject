@@ -1,0 +1,31 @@
+{
+  "tired": {
+    "name": "好累",
+    "category": "instant",
+    "duration_clock": "real",
+    "duration": 120,
+    "stackable": false,
+    "clear_on_period_end": true,
+    "on_enter_dialogue_tag": "tired"
+  },
+  "dirty": {
+    "name": "满身泥",
+    "category": "instant",
+    "clear_on_period_end": true,
+    "on_enter_dialogue_tag": "dirty"
+  },
+  "headache": {
+    "name": "脑子疼",
+    "category": "persistent",
+    "clear_on_period_end": false,
+    "escalate_per_period": 1,
+    "on_enter_dialogue_tag": "headache"
+  },
+  "drowsy": {
+    "name": "想睡觉",
+    "category": "persistent",
+    "clear_on_period_end": false,
+    "escalate_per_period": 1,
+    "on_enter_dialogue_tag": "drowsy"
+  }
+}

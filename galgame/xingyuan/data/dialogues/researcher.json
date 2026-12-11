@@ -1,0 +1,21 @@
+{
+  "start_node": "start",
+  "nodes": {
+    "start": {
+      "speaker": "研究员",
+      "portrait": "researcher",
+      "text": "实验楼今天开放参观，不过请不要触碰桌上的仪器。",
+      "next": null,
+      "options": [
+        {
+          "text": "好",
+          "next": "null"
+        },
+        {
+          "text": "OK",
+          "next": "null"
+        }
+      ]
+    }
+  }
+}

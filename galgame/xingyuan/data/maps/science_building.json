@@ -1,0 +1,48 @@
+{
+  "id": "science_building",
+  "name": "实验楼 · 楼内",
+  "layer": "实验楼 · 分场景 · 研究大厅",
+  "world_size": [1280, 720],
+  "spawn": [200, 580],
+  "background_color": [231, 224, 210],
+  "interior": {
+    "room": [40, 60, 1200, 600],
+    "courtyard": [500, 220, 280, 240],
+    "courtyard_walls": [
+      [480, 200, 320, 20],
+      [480, 460, 320, 20],
+      [480, 200, 20, 280],
+      [780, 200, 20, 280]
+    ],
+    "doors": [[160, 220, 120, 40], [1000, 220, 120, 40],
+              [160, 600, 120, 40], [1000, 600, 120, 40]],
+    "lines": [[[80, 180], [1200, 180], 3], [[80, 560], [1200, 560], 3]]
+  },
+  "collision_boxes": [],
+  "triggers": [
+    {
+      "id": "exit_to_campus",
+      "rect": [120, 620, 120, 80],
+      "label": "出门 · 返回校园",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {"type": "map", "id": "map:campus_main"},
+        {"type": "spawn", "value": [320, 520]}
+      ]
+    },
+    {
+      "id": "npc_researcher",
+      "kind": "npc",
+      "rect": [930, 545, 48, 64],
+      "label": "研究员",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {"type": "chapter", "id": "chapter:researcher_talk"},
+        {"type": "stat", "op": "add", "stat": "wisdom", "value": 5},
+        {"type": "mark_triggered", "id": "npc_researcher"}
+      ]
+    }
+  ]
+}

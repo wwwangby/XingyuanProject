@@ -1,0 +1,14 @@
+{
+  "id": "classmate_chen_talk",
+  "title": "101 教室 · 陈同学",
+  "start_node": "start",
+  "next": null,
+  "return_to": "map",
+  "nodes": {
+    "start": {
+      "speaker": "陈同学",
+      "text": "你也是来上自习的吗？这里靠窗的位置光线最好，等会儿一起讨论题目吧。",
+      "next": null
+    }
+  }
+}

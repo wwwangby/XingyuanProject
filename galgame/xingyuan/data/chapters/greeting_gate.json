@@ -1,0 +1,19 @@
+{
+  "id": "greeting_gate",
+  "title": "校门口 · 热心志愿者",
+  "start_node": "s1",
+  "return_to": "map",
+  "nodes": {
+    "s1": {"speaker": "热心志愿者", "portrait": null,
+           "text": "同学，有什么需要帮忙的吗？我是学生会接待员。", "next": "s2"},
+    "s2": {"speaker": "？？？",     "portrait": "sprite/kouhai_run",
+           "text": "学姐！等等我嘛！行李我来扛！",          "next": "s3"},
+    "s3": {"speaker": "旁白", "text": "眼前出现了两名女生。你打算？",
+           "options": [
+             {"text": "跟学姐去参观校园",  "next": "e1", "effects": [{"type": "stat", "op": "add", "stat": "charisma", "value": 2}]},
+             {"text": "留下来帮助学妹扛行李", "next": "e2", "effects": [{"type": "stat", "op": "add", "stat": "stamina", "value": 5}]}
+           ]},
+    "e1": {"speaker": "学姐", "portrait": "sprite/senpai_smile", "text": "那我们走咯，小心别错过精彩的社团招新哦。", "next": null},
+    "e2": {"speaker": "学妹", "portrait": "sprite/kouhai_happy", "text": "学长最好啦！学姐是我的，但学长可以是我朋友！", "next": null}
+  }
+}

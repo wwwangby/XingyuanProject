@@ -1,0 +1,59 @@
+{
+  "xingqi": {
+    "name": "星琪",
+    "affection": 0,
+    "trust": 0,
+    "special": { "seal_layer": 0 },
+    "hair_color": "white",
+    "route_locked": false
+  },
+  "xingying": {
+    "name": "星颖",
+    "affection": 0,
+    "trust": 0,
+    "special": { "red_eye_active": false },
+    "route_locked": false
+  },
+  "xingjing": {
+    "name": "星境",
+    "affection": 0,
+    "trust": 0,
+    "special": { "diagnosis_reputation": 0 },
+    "route_locked": false
+  },
+  "xingzhi": {
+    "name": "星芷",
+    "affection": 0,
+    "trust": 0,
+    "special": { "cams_hacked": 0 },
+    "route_locked": false
+  },
+  "xingyue": {
+    "name": "星月",
+    "affection": 0,
+    "trust": 0,
+    "special": { "recipes_unlocked": 0 },
+    "route_locked": false
+  },
+  "xingjue": {
+    "name": "星绝",
+    "affection": 0,
+    "trust": 0,
+    "special": { "trade_count": 0 },
+    "route_locked": false
+  },
+  "xingqi2": {
+    "name": "星淇",
+    "affection": 0,
+    "trust": 0,
+    "special": { "night_pass": false },
+    "route_locked": false
+  },
+  "xingzhou": {
+    "name": "星洲",
+    "affection": 0,
+    "trust": 0,
+    "special": { "mobilized": 0 },
+    "route_locked": false
+  }
+}

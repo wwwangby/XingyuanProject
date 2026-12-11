@@ -1,0 +1,98 @@
+{
+  "summary": "map · campus_main",
+  "realtime": {
+    "current_scene": "map",
+    "current_map_id": "campus_main",
+    "parent_map_id": null,
+    "scene_positions": {
+      "campus_main": [
+        1431,
+        540
+      ]
+    },
+    "triggered_ids": [
+      "door_swim-pool",
+      "trig_enable_stats",
+      "星芷"
+    ],
+    "trigger_active": {
+      "campus_main": {}
+    },
+    "flags": {
+      "prologue_route": "independent",
+      "bird_world_pos": {
+        "x": 2344,
+        "y": 1014
+      }
+    },
+    "stats": {
+      "enabled": true,
+      "stats": {
+        "hp": {
+          "name": "生命值",
+          "icon": "icon_hp",
+          "max": 100,
+          "value": 100
+        },
+        "stamina": {
+          "name": "体力",
+          "icon": "icon_stamina",
+          "max": 100,
+          "value": 100
+        },
+        "wisdom": {
+          "name": "智力",
+          "icon": "icon_wisdom",
+          "max": null,
+          "value": 18
+        },
+        "charisma": {
+          "name": "魅力",
+          "icon": "icon_charisma",
+          "max": null,
+          "value": 10
+        }
+      }
+    },
+    "inventory": {
+      "enabled": true,
+      "slots": {
+        "upper_1": {
+          "id": "student_card",
+          "name": "学生牌",
+          "level": "初级",
+          "kind": "student_card",
+          "description": "星缘学院学生身份牌（初级）。可解锁校园内多项功能。"
+        },
+        "upper_2": null,
+        "lower_1": null,
+        "lower_2": null
+      }
+    },
+    "chapter_progress": {
+      "chapter_id": "prologue",
+      "node_id": "n7"
+    },
+    "total_score": 0,
+    "map_scores": {},
+    "player_pos": [
+      380,
+      520
+    ],
+    "explore_initialized": false
+  },
+  "progress": {
+    "chapter": {
+      "chapter_id": "prologue",
+      "node_id": "n7"
+    },
+    "flags": {
+      "prologue_route": "independent",
+      "bird_world_pos": {
+        "x": 2344,
+        "y": 1014
+      }
+    }
+  },
+  "timestamp": 1791694122.7448597
+}

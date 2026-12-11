@@ -1,0 +1,51 @@
+{
+  "id": "classroom_main",
+  "name": "101 教室",
+  "layer": "主教学楼 · 101 教室",
+  "world_size": [1280, 720],
+  "spawn": [600, 560],
+  "background_color": [238, 226, 211],
+  "interior": {
+    "room": [40, 60, 1200, 600],
+    "courtyard": [0, 0, 0, 0],
+    "courtyard_walls": [],
+    "doors": [[560, 600, 160, 40]],
+    "lines": [[[80, 150], [1200, 150], 3], [[80, 510], [1200, 510], 3]]
+  },
+  "entrance": [560, 600, 160, 40],
+  "return_entrance": [570, 372, 120, 30],
+  "exit": [560, 600, 160, 40],
+  "collision_boxes": [
+    [180, 190, 180, 70], [440, 190, 180, 70], [700, 190, 180, 70], [960, 190, 140, 70],
+    [180, 350, 180, 70], [440, 350, 180, 70], [700, 350, 180, 70], [960, 350, 140, 70]
+  ],
+  "triggers": [
+    {
+      "id": "classmate_chen",
+      "kind": "npc",
+      "rect": [110, 285, 64, 80],
+      "label": "陈同学",
+      "active": true,
+      "repeatable": true,
+      "actions": [{"type": "chapter", "id": "chapter:classmate_chen_talk"}, {"type": "stat", "op": "add", "stat": "charisma", "value": 3}]
+    },
+    {
+      "id": "classmate_lin",
+      "kind": "npc",
+      "rect": [590, 285, 64, 80],
+      "label": "林同学",
+      "active": true,
+      "repeatable": true,
+      "actions": [{"type": "chapter", "id": "chapter:classmate_lin_talk"}, {"type": "stat", "op": "add", "stat": "charisma", "value": 3}]
+    },
+    {
+      "id": "classmate_xu",
+      "kind": "npc",
+      "rect": [880, 285, 64, 80],
+      "label": "徐同学",
+      "active": true,
+      "repeatable": true,
+      "actions": [{"type": "chapter", "id": "chapter:classmate_xu_talk"}, {"type": "stat", "op": "add", "stat": "charisma", "value": 3}]
+    }
+  ]
+}

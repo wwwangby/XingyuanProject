@@ -1,0 +1,6 @@
+{
+  "normal": { "name": "正常", "tint": "#FFFFFF", "enemies": false, "npcs": "normal_set", "overlay": null },
+  "blood": { "name": "血色", "tint": "#8B0000", "enemies": true, "npcs": "hostile_set", "overlay": "vignette_red" },
+  "night": { "name": "夜色", "tint": "#1a1a3a", "enemies": false, "npcs": "night_set", "overlay": "moonlight" },
+  "digital": { "name": "数字化", "tint": "#00FFC0", "enemies": false, "npcs": "data_set", "overlay": "scanline" }
+}

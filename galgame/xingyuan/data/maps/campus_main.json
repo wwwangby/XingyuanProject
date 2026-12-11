@@ -1,0 +1,421 @@
+{
+  "id": "campus_main",
+  "name": "星缘学院 · 主校园",
+  "layer": "校园 · 主地图 · 第一层",
+  "world_size": [
+    2400,
+    1600
+  ],
+  "spawn": [
+    600,
+    900
+  ],
+  "background_color": [
+    50,
+    150,
+    50
+  ],
+  "background_rects": [],
+  "decorations": [
+    {
+      "type": "circle",
+      "center": [
+        260,
+        160
+      ],
+      "radius": 70,
+      "color": [
+        88,
+        142,
+        106
+      ]
+    },
+    {
+      "type": "rect",
+      "rect": [
+        254,
+        160,
+        12,
+        160
+      ],
+      "color": [
+        104,
+        78,
+        58
+      ]
+    },
+    {
+      "type": "circle",
+      "center": [
+        2100,
+        200
+      ],
+      "radius": 80,
+      "color": [
+        73,
+        137,
+        96
+      ]
+    }
+  ],
+  "collision_boxes": [
+    [
+      0,
+      0,
+      2400,
+      20
+    ],
+    [
+      0,
+      1580,
+      2400,
+      20
+    ],
+    [
+      0,
+      0,
+      20,
+      1600
+    ],
+    [
+      2380,
+      0,
+      20,
+      1600
+    ],
+    [
+      1361,
+      801,
+      47,
+      212
+    ],
+    [
+      1498,
+      847,
+      51,
+      161
+    ],
+    [
+      1501,
+      538,
+      159,
+      43
+    ],
+    [
+      1500,
+      580,
+      41,
+      33
+    ],
+    [
+      1518,
+      613,
+      22,
+      103
+    ],
+    [
+      1618,
+      581,
+      23,
+      134
+    ],
+    [
+      1641,
+      641,
+      20,
+      72
+    ],
+    [
+      1501,
+      655,
+      27,
+      61
+    ],
+    [
+      1526,
+      681,
+      97,
+      32
+    ],
+    [
+      1553,
+      980,
+      140,
+      60
+    ],
+    [
+      1653,
+      1045,
+      40,
+      143
+    ],
+    [
+      1515,
+      1040,
+      45,
+      146
+    ],
+    [
+      2398,
+      427,
+      4,
+      11
+    ],
+    [
+      1848,
+      238,
+      225,
+      173
+    ],
+    [
+      1844,
+      393,
+      231,
+      28
+    ]
+  ],
+  "buildings": [],
+  "triggers": [
+    {
+      "id": "trig_greeting_gate",
+      "kind": "npc",
+      "rect": [
+        600,
+        160,
+        48,
+        64
+      ],
+      "label": "热心志愿者",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {
+          "type": "chapter",
+          "id": "chapter:greeting_gate"
+        },
+        {
+          "type": "mark_triggered",
+          "id": "trig_greeting_gate"
+        }
+      ]
+    },
+    {
+      "id": "trig_catch_minigame",
+      "rect": [
+        540,
+        820,
+        80,
+        80
+      ],
+      "label": "星光接物",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {
+          "type": "minigame",
+          "id": "minigame:catch"
+        },
+        {
+          "type": "stat",
+          "op": "add",
+          "stat": "charisma",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "trig_dodge_minigame",
+      "rect": [
+        360,
+        820,
+        80,
+        80
+      ],
+      "label": "星尘躲避",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {
+          "type": "minigame",
+          "id": "minigame:dodge"
+        },
+        {
+          "type": "stat",
+          "op": "add",
+          "stat": "stamina",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "trig_enable_stats",
+      "rect": [
+        620,
+        480,
+        160,
+        120
+      ],
+      "label": "学生身份牌",
+      "active": true,
+      "repeatable": false,
+      "actions": [
+        {
+          "type": "stats_enable"
+        },
+        {
+          "type": "stat",
+          "op": "set",
+          "stat": "hp",
+          "value": 100
+        },
+        {
+          "type": "stat",
+          "op": "add",
+          "stat": "wisdom",
+          "value": 5
+        },
+        {
+          "type": "mark_triggered",
+          "id": "trig_enable_stats"
+        }
+      ]
+    },
+    {
+      "id": "trig_bird_minigame",
+      "rect": [
+        800,
+        1300,
+        100,
+        100
+      ],
+      "label": "飞鸟挑战 · Flappy",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {
+          "type": "minigame",
+          "id": "minigame:bird"
+        },
+        {
+          "type": "stat",
+          "op": "add",
+          "stat": "stamina",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "trig_memory_game",
+      "rect": [
+        1700,
+        300,
+        80,
+        80
+      ],
+      "label": "数字记忆",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {
+          "type": "minigame",
+          "id": "minigame:memory"
+        },
+        {
+          "type": "stat",
+          "op": "add",
+          "stat": "wisdom",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "trig_quiz_game",
+      "rect": [
+        1900,
+        500,
+        80,
+        80
+      ],
+      "label": "星缘问答",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {
+          "type": "minigame",
+          "id": "minigame:quiz"
+        },
+        {
+          "type": "stat",
+          "op": "add",
+          "stat": "charisma",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "trig_battle_game",
+      "rect": [
+        1100,
+        1320,
+        100,
+        100
+      ],
+      "label": "深渊魔像 · 弹幕战",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {
+          "type": "minigame",
+          "id": "minigame:battle"
+        }
+      ]
+    },
+    {
+      "id": "door_swim-pool",
+      "rect": [
+        1830,
+        280,
+        33,
+        118
+      ],
+      "label": "door_swim-pool",
+      "active": true,
+      "repeatable": false,
+      "actions": []
+    },
+    {
+      "id": "星芷",
+      "rect": [
+        1150,
+        1096,
+        40,
+        37
+      ],
+      "label": "星芷",
+      "kind": "npc",
+      "active": true,
+      "repeatable": false,
+      "actions": []
+    },
+    {
+      "id": "start_class_selfintroduce",
+      "rect": [
+        1430,
+        805,
+        45,
+        36
+      ],
+      "label": "start_class_selfintroduce",
+      "kind": "trigger",
+      "active": false,
+      "repeatable": false,
+      "actions": [
+        {
+          "type": "chapter",
+          "id": "start_class_selfintroduce"
+        }
+      ]
+    }
+  ],
+  "background_image": "C:/Users/seewo/Desktop/8681f70c-c290-4573-b940-9ab0153e611f.jpg"
+}

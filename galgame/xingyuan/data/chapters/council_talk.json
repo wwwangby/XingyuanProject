@@ -1,0 +1,14 @@
+{
+  "id": "council_talk",
+  "title": "教学楼 · 学生会成员",
+  "start_node": "start",
+  "return_to": "map",
+  "nodes": {
+    "start": {
+      "speaker": "学生会成员",
+      "portrait": "sprite/council_member",
+      "text": "如果你发现校园里有需要修缮的地方，或者对学生活动有建议，可以来学生会登记。现在这个学期，我们正要重办——“星缘祭”。",
+      "next": null
+    }
+  }
+}

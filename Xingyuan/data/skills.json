@@ -1,0 +1,18 @@
+{
+  "basic_strike": {
+    "name": "普通攻击",
+    "type": "attack",
+    "damage": 8,
+    "hitbox": "hitbox_1",
+    "active_frames": [3, 7],
+    "cooldown": 0.4,
+    "stamina_cost": 6
+  },
+  "red_eye": {
+    "name": "赤瞳",
+    "type": "toggle",
+    "owner": "xingying",
+    "star_energy_cost_per_second": 8,
+    "effect": "highlight_weakness"
+  }
+}

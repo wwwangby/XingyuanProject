@@ -1,0 +1,71 @@
+{
+  "summary": "map · campus_main",
+  "realtime": {
+    "current_scene": "map",
+    "current_map_id": "campus_main",
+    "parent_map_id": null,
+    "scene_positions": {
+      "campus_main": [
+        1528,
+        1272
+      ]
+    },
+    "triggered_ids": [],
+    "trigger_active": {
+      "campus_main": {}
+    },
+    "flags": {
+      "prologue_route": "independent"
+    },
+    "stats": {
+      "enabled": true,
+      "stats": {
+        "hp": {
+          "name": "生命值",
+          "icon": "icon_hp",
+          "max": 100,
+          "value": 100
+        },
+        "stamina": {
+          "name": "体力",
+          "icon": "icon_stamina",
+          "max": 100,
+          "value": 100
+        },
+        "wisdom": {
+          "name": "智力",
+          "icon": "icon_wisdom",
+          "max": null,
+          "value": 13
+        },
+        "charisma": {
+          "name": "魅力",
+          "icon": "icon_charisma",
+          "max": null,
+          "value": 10
+        }
+      }
+    },
+    "chapter_progress": {
+      "chapter_id": "prologue",
+      "node_id": "n7"
+    },
+    "total_score": 0,
+    "map_scores": {},
+    "player_pos": [
+      380,
+      520
+    ],
+    "explore_initialized": false
+  },
+  "progress": {
+    "chapter": {
+      "chapter_id": "prologue",
+      "node_id": "n7"
+    },
+    "flags": {
+      "prologue_route": "independent"
+    }
+  },
+  "timestamp": 1790570608.2448046
+}

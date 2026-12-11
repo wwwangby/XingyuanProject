@@ -1,0 +1,16 @@
+{
+  "bread": {
+    "name": "面包",
+    "type": "consumable",
+    "effects": [
+      { "type": "add_stat", "stat": "hunger", "value": 15 }
+    ]
+  },
+  "bandage": {
+    "name": "绷带",
+    "type": "consumable",
+    "effects": [
+      { "type": "add_stat", "stat": "hp", "value": 10 }
+    ]
+  }
+}

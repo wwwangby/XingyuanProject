@@ -1,0 +1,38 @@
+{
+  "start_node": "senpai_1",
+  "nodes": {
+    "senpai_1": {
+      "speaker": "看起来很热心的自愿者",
+      "text": "同学，有什么要帮的吗？",
+      "next": "senpai_2"
+    },
+    "senpai_2": {
+      "speaker": "",
+      "text": "我叫",
+      "next": "kouhai_1"
+    },
+    "kouhai_1": {
+      "speaker": "学妹",
+      "text": "学姐！等等我嘛！",
+      "next": "choice_node"
+    },
+    "choice_node": {
+      "speaker": "旁白",
+      "text": "你要跟谁走？",
+      "options": [
+        {"text": "跟学姐去看电影", "next": "senpai_end"},
+        {"text": "留下来等学妹", "next": "kouhai_end"}
+      ]
+    },
+    "senpai_end": {
+      "speaker": "学姐",
+      "text": "嘻嘻，那我们走吧！",
+      "next": null
+    },
+    "kouhai_end": {
+      "speaker": "学妹",
+      "text": "学长最好了！",
+      "next": null
+    }
+  }
+}

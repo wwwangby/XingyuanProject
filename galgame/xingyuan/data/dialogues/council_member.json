@@ -1,0 +1,11 @@
+{
+  "start_node": "start",
+  "nodes": {
+    "start": {
+      "speaker": "学生会成员",
+      "portrait": "council_member",
+      "text": "如果你发现校园里有需要修缮的地方，可以来这里登记。",
+      "next": null
+    }
+  }
+}

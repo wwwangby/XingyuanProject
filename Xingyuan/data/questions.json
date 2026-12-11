@@ -1,0 +1,9 @@
+{
+  "difficulties": ["study", "normal", "casual"],
+  "default_difficulty": "normal",
+  "questions": {
+    "study": [],
+    "normal": [],
+    "casual": []
+  }
+}

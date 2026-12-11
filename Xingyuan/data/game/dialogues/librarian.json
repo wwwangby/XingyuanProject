@@ -1,0 +1,43 @@
+{
+  "start_node": "start",
+  "nodes": {
+    "new_node": {
+      "speaker": "图书管理员",
+      "text": "同志，我这里还有《国革》，你看不看？",
+      "next": null,
+      "options": [
+        {
+          "text": "好",
+          "next": "null"
+        }
+      ]
+    },
+    "new_node_2": {
+      "speaker": "图书管理员",
+      "text": "大陆卡审核，不能出版，我还想看呢，兄弟。",
+      "next": null,
+      "options": [
+        {
+          "text": "哎",
+          "next": "null"
+        }
+      ]
+    },
+    "start": {
+      "speaker": "图书管理员",
+      "portrait": "librarian",
+      "text": "这里的书可以自由借阅，但请记得在闭馆前归还。",
+      "next": null,
+      "options": [
+        {
+          "text": "借了《共宣》，讲的很好。",
+          "next": "new_node"
+        },
+        {
+          "text": "千恋万花出漫画了吗？",
+          "next": "new_node_2"
+        }
+      ]
+    }
+  }
+}

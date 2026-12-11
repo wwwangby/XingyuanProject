@@ -1,0 +1,605 @@
+{
+  "explore": {
+    "world_size": [
+      1600,
+      1000
+    ],
+    "spawn": [
+      380,
+      520
+    ],
+    "background_rects": [
+      {
+        "rect": [
+          0,
+          245,
+          800,
+          150
+        ],
+        "color": [
+          205,
+          183,
+          143
+        ]
+      },
+      {
+        "rect": [
+          0,
+          258,
+          800,
+          124
+        ],
+        "color": [
+          228,
+          211,
+          166
+        ]
+      }
+    ],
+    "decorations": [
+      {
+        "type": "circle",
+        "center": [
+          660,
+          115
+        ],
+        "radius": 62,
+        "color": [
+          88,
+          142,
+          106
+        ]
+      },
+      {
+        "type": "rect",
+        "rect": [
+          638,
+          120,
+          12,
+          145
+        ],
+        "color": [
+          104,
+          78,
+          58
+        ]
+      },
+      {
+        "type": "circle",
+        "center": [
+          650,
+          75
+        ],
+        "radius": 55,
+        "color": [
+          59,
+          119,
+          88
+        ]
+      },
+      {
+        "type": "circle",
+        "center": [
+          610,
+          105
+        ],
+        "radius": 42,
+        "color": [
+          73,
+          137,
+          96
+        ]
+      }
+    ],
+    "birds": [
+      {
+        "id": "campus_bird",
+        "task_id": "catch_campus_bird",
+        "position": [
+          430,
+          120
+        ],
+        "speed": 2.2,
+        "direction": [
+          1,
+          0.25
+        ],
+        "bounds": [
+          20,
+          20,
+          1560,
+          900
+        ],
+        "size": 24
+      }
+    ],
+    "building": {
+      "outer": [
+        520,
+        180,
+        220,
+        220
+      ],
+      "courtyard": [
+        548,
+        208,
+        164,
+        164
+      ],
+      "walls": [
+        [
+          520,
+          180,
+          220,
+          28
+        ],
+        [
+          520,
+          180,
+          28,
+          220
+        ],
+        [
+          712,
+          180,
+          28,
+          220
+        ],
+        [
+          520,
+          372,
+          50,
+          28
+        ],
+        [
+          690,
+          372,
+          50,
+          28
+        ]
+      ],
+      "entrance": [
+        570,
+        372,
+        120,
+        30
+      ]
+    },
+    "triggers": [
+      {
+        "rect": [
+          350,
+          30,
+          60,
+          60
+        ],
+        "event": "npc_gatekeeper",
+        "task_id": "dialogue_greeting",
+        "action": "dialogue",
+        "type": "dialogue",
+        "dialogue_id": "greeting",
+        "visible": true,
+        "repeatable": true
+      },
+      {
+        "rect": [
+          500,
+          400,
+          60,
+          60
+        ],
+        "event": "event_2",
+        "task_id": "minigame_catch",
+        "action": "minigame",
+        "type": "minigame",
+        "minigame_id": "catch",
+        "visible": true,
+        "repeatable": true
+      },
+      {
+        "rect": [
+          300,
+          410,
+          70,
+          60
+        ],
+        "event": "event_3",
+        "task_id": "minigame_dodge",
+        "action": "minigame",
+        "type": "minigame",
+        "minigame_id": "dodge",
+        "visible": true,
+        "repeatable": true
+      },
+      {
+        "rect": [
+          390,
+          410,
+          70,
+          60
+        ],
+        "event": "event_4",
+        "task_id": "minigame_breakout",
+        "action": "minigame",
+        "type": "minigame",
+        "minigame_id": "breakout",
+        "visible": true,
+        "repeatable": true
+      }
+    ],
+    "buildings": [
+      {
+        "id": "main_building",
+        "name": "主教学楼",
+        "score_value": 10,
+        "solid_collision": true,
+        "outer": [
+          520,
+          180,
+          220,
+          220
+        ],
+        "courtyard": [
+          548,
+          208,
+          164,
+          164
+        ],
+        "walls": [
+          [
+            520,
+            180,
+            220,
+            28
+          ],
+          [
+            520,
+            180,
+            28,
+            220
+          ],
+          [
+            712,
+            180,
+            28,
+            220
+          ],
+          [
+            520,
+            372,
+            50,
+            28
+          ],
+          [
+            690,
+            372,
+            50,
+            28
+          ]
+        ],
+        "entrance": [
+          570,
+          372,
+          120,
+          30
+        ],
+        "entry_spawn": [
+          660,
+          340
+        ],
+        "exit": [
+          660,
+          420,
+          80,
+          100
+        ],
+        "interior": {
+          "room": [
+            40,
+            60,
+            720,
+            460
+          ],
+          "courtyard": [
+            290,
+            190,
+            220,
+            220
+          ],
+          "courtyard_walls": [
+            [
+              274,
+              174,
+              252,
+              16
+            ],
+            [
+              274,
+              410,
+              252,
+              16
+            ],
+            [
+              274,
+              174,
+              16,
+              252
+            ],
+            [
+              510,
+              174,
+              16,
+              252
+            ]
+          ],
+          "doors": [
+            [
+              90,
+              180,
+              112,
+              34
+            ],
+            [
+              598,
+              180,
+              112,
+              34
+            ],
+            [
+              90,
+              500,
+              112,
+              34
+            ],
+            [
+              548,
+              500,
+              112,
+              34
+            ]
+          ],
+          "lines": [
+            [
+              [
+                70,
+                155
+              ],
+              [
+                730,
+                155
+              ],
+              3
+            ],
+            [
+              [
+                70,
+                465
+              ],
+              [
+                730,
+                465
+              ],
+              3
+            ]
+          ]
+        },
+        "npc_triggers": [
+          {
+            "rect": [
+              100,
+              130,
+              80,
+              50
+            ],
+            "event": "npc_library",
+            "task_id": "dialogue_librarian",
+            "action": "dialogue",
+            "type": "dialogue",
+            "dialogue_id": "librarian",
+            "speaker": "图书管理员"
+          },
+          {
+            "rect": [
+              570,
+              130,
+              80,
+              50
+            ],
+            "event": "npc_council",
+            "task_id": "dialogue_council",
+            "action": "dialogue",
+            "type": "dialogue",
+            "dialogue_id": "council_member",
+            "speaker": "学生会成员"
+          }
+        ]
+      },
+      {
+        "id": "science_building",
+        "name": "实验楼",
+        "score_value": 20,
+        "solid_collision": true,
+        "outer": [
+          90,
+          180,
+          180,
+          150
+        ],
+        "courtyard": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "walls": [
+          [
+            90,
+            180,
+            180,
+            28
+          ],
+          [
+            90,
+            302,
+            40,
+            28
+          ],
+          [
+            230,
+            302,
+            40,
+            28
+          ],
+          [
+            90,
+            180,
+            28,
+            150
+          ],
+          [
+            242,
+            180,
+            28,
+            150
+          ]
+        ],
+        "entrance": [
+          130,
+          302,
+          100,
+          28
+        ],
+        "entry_spawn": [
+          140,
+          100
+        ],
+        "exit": [
+          120,
+          500,
+          80,
+          50
+        ],
+        "interior": {
+          "room": [
+            40,
+            60,
+            720,
+            460
+          ],
+          "courtyard": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "courtyard_walls": [],
+          "doors": [
+            [
+              90,
+              180,
+              112,
+              34
+            ],
+            [
+              598,
+              180,
+              112,
+              34
+            ],
+            [
+              90,
+              500,
+              112,
+              34
+            ],
+            [
+              548,
+              500,
+              112,
+              34
+            ]
+          ],
+          "lines": [
+            [
+              [
+                70,
+                155
+              ],
+              [
+                730,
+                155
+              ],
+              3
+            ],
+            [
+              [
+                70,
+                465
+              ],
+              [
+                730,
+                465
+              ],
+              3
+            ]
+          ]
+        },
+        "npc_triggers": [
+          {
+            "rect": [
+              320,
+              180,
+              80,
+              50
+            ],
+            "event": "npc_researcher",
+            "task_id": "dialogue_researcher",
+            "action": "dialogue",
+            "type": "dialogue",
+            "dialogue_id": "researcher",
+            "speaker": "研究员"
+          }
+        ]
+      }
+    ],
+    "background_image": "../../../YYDS.png"
+  },
+  "minigames": {
+    "catch": {
+      "target_score": 30,
+      "spawn_interval": 45,
+      "fall_speed": 6
+    },
+    "dodge": {
+      "target_score": 300,
+      "spawn_interval": 16,
+      "spawn_count": 3,
+      "fall_speed": 9,
+      "player_speed": 9,
+      "item_size": 28
+    },
+    "breakout": {
+      "target_score": 24,
+      "paddle_speed": 8,
+      "ball_speed": 5,
+      "ball_radius": 8,
+      "brick_rows": 4,
+      "brick_columns": 6,
+      "brick_width": 100,
+      "brick_height": 24,
+      "brick_gap": 8
+    }
+  },
+  "classroom": {
+    "entry_spawn": [
+      660,
+      340
+    ],
+    "exit": [
+      660,
+      420,
+      80,
+      100
+    ]
+  }
+}

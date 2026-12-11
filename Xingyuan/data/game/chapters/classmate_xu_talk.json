@@ -1,0 +1,14 @@
+{
+  "id": "classmate_xu_talk",
+  "title": "101 教室 · 徐同学",
+  "start_node": "start",
+  "next": null,
+  "return_to": "map",
+  "nodes": {
+    "start": {
+      "speaker": "徐同学",
+      "text": "今天的课程难度不小，不过一起努力就没问题。谢谢你过来和我说话！",
+      "next": null
+    }
+  }
+}

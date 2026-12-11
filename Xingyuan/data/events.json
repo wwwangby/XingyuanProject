@@ -1,0 +1,19 @@
+[
+  {
+    "id": "ev_classroom_tired_xingqi",
+    "scene": "classroom",
+    "once": false,
+    "priority": 10,
+    "conditions": [
+      { "type": "has_status", "value": "tired" },
+      { "type": "time_slot", "value": ["morning", "noon", "afternoon"] }
+    ],
+    "variants": [
+      { "min_affection": 75, "char": "xingqi", "dialogue": "xq_tired_75" },
+      { "min_affection": 60, "char": "xingqi", "dialogue": "xq_tired_60" },
+      { "min_affection": 40, "char": "xingqi", "dialogue": "xq_tired_40" },
+      { "min_affection": 20, "char": "xingqi", "dialogue": "xq_tired_20" },
+      { "min_affection": 0, "char": "xingqi", "dialogue": "xq_tired_0" }
+    ]
+  }
+]

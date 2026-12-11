@@ -1,0 +1,42 @@
+{
+  "xq_tired_75": {
+    "lines": [
+      { "speaker": "星琪", "text": "……你怎么喘成这样。", "pose": "worry" },
+      { "speaker": "星琪", "text": "给你接了杯水，慢点喝。", "action": "give_water" }
+    ],
+    "on_end": [
+      { "type": "add_affection", "char": "xingqi", "value": 2 },
+      { "type": "add_iq", "source": "social", "value": 0.5 }
+    ]
+  },
+  "xq_tired_60": {
+    "lines": [
+      { "speaker": "星琪", "text": "……你脸都红了。", "pose": "worry" },
+      { "speaker": "星琪", "text": "坐过来，我帮你擦擦汗。" }
+    ],
+    "on_end": [
+      { "type": "add_affection", "char": "xingqi", "value": 1 }
+    ]
+  },
+  "xq_tired_40": {
+    "lines": [
+      { "speaker": "星琪", "text": "喂，跑那么急干嘛。", "pose": "normal" },
+      { "speaker": "星琪", "text": "给你扇扇风，别晕过去。" }
+    ],
+    "on_end": []
+  },
+  "xq_tired_20": {
+    "lines": [
+      { "speaker": "星琪", "text": "你出汗了。", "pose": "normal" },
+      { "speaker": "星琪", "text": "……擦一下吧，别着凉。" }
+    ],
+    "on_end": []
+  },
+  "xq_tired_0": {
+    "lines": [
+      { "speaker": "星琪", "text": "……", "pose": "normal" },
+      { "speaker": "星琪", "text": "（她往旁边挪了挪。）" }
+    ],
+    "on_end": []
+  }
+}

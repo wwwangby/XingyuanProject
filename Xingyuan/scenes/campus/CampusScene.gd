@@ -1,0 +1,432 @@
+extends Node2D
+## 数据驱动校园场景：地图/碰撞/装饰/触发器/章节全部来自 data/game。Godot 4.7。
+
+const StatusBookScript := preload("res://scenes/ui/StatusBook.gd")
+const DialogueBoxScript := preload("res://scenes/ui/DialogueBox.gd")
+const DebugPanelScript := preload("res://scenes/ui/DebugPanel.gd")
+
+const PLAYER_SPEED := 250.0
+const SPRINT_SPEED := 460.0
+const SPRINT_TIRED_SECONDS := 30.0
+const STAMINA_DRAIN := 8.0
+const STAMINA_REGEN := 12.0
+
+var current_scene_id := ""
+var current_map_id := ""
+var current_form := "normal"
+var current_overlay: Variant = null
+var _view: Vector2 = Vector2.ZERO
+var _world: Node2D
+var _collision_layer: Node2D
+var _trigger_layer: Node2D
+var _sprint_accum := 0.0
+var _player: CharacterBody2D
+var _room_label: Label
+var _form_label: Label
+var _map_label: Label
+var _hint_label: Label
+var _dialogue_box: CanvasLayer
+var _fired_events: Array = []
+var _smoke_dialogue_id := ""
+var _scene_queue: Array = []
+var _dialogue_source := "story"
+
+func _ready() -> void:
+	_build_world()
+	_build_hud()
+	apply_form("normal")
+	StoryManager.data_reloaded.connect(_on_story_reloaded)
+	MapManager.map_loaded.connect(_on_map_loaded)
+	MapManager.action_requested.connect(_on_map_action)
+	StoryManager.action_scene_requested.connect(_on_story_action)
+	StoryManager.chapter_started.connect(_on_story_chapter_started)
+	StoryManager.node_entered.connect(_on_story_node_entered)
+	StoryManager.chapter_finished.connect(_on_story_finished)
+	EventManager.event_fired.connect(_on_event_fired)
+	DialogueManager.dialogue_started.connect(_on_dialogue_manager_started)
+	GameState.load_all_data()
+	var first_map := "campus_main"
+	var ids := MapManager.get_map_ids()
+	if ids.size() > 0:
+		first_map = str(ids[0])
+	load_map(first_map)
+	var chapter_ids := StoryManager.get_chapter_ids()
+	if chapter_ids.size() > 0 and str(chapter_ids[0]) == "prologue":
+		_call_deferred_queue("chapter", {"id": "prologue"})
+	if "--smoke" in OS.get_cmdline_args():
+		call_deferred("run_smoke_test")
+
+func _build_world() -> void:
+	_view = get_viewport_rect().size
+	_world = Node2D.new()
+	_world.name = "World"
+	add_child(_world)
+	_collision_layer = Node2D.new()
+	_trigger_layer = Node2D.new()
+	_world.add_child(_collision_layer)
+	_world.add_child(_trigger_layer)
+	_player = CharacterBody2D.new()
+	_player.name = "Player"
+	var collider := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(26, 46)
+	collider.shape = shape
+	_player.add_child(collider)
+	var body_rect := ColorRect.new()
+	body_rect.color = Color("#f0e2c8")
+	body_rect.position = Vector2(-13, -23)
+	body_rect.size = Vector2(26, 46)
+	_player.add_child(body_rect)
+	_world.add_child(_player)
+
+func _build_hud() -> void:
+	var hud := CanvasLayer.new()
+	hud.layer = 10
+	add_child(hud)
+	_room_label = Label.new()
+	_room_label.position = Vector2(24, 20)
+	hud.add_child(_room_label)
+	_form_label = Label.new()
+	_form_label.position = Vector2(24, 46)
+	hud.add_child(_form_label)
+	_map_label = Label.new()
+	_map_label.position = Vector2(24, 72)
+	hud.add_child(_map_label)
+	_hint_label = Label.new()
+	_hint_label.position = Vector2(24, 98)
+	hud.add_child(_hint_label)
+	_hint_label.text = "方向键移动 · Shift 疾跑 · F9 开发工具"
+	add_child(StatusBookScript.new())
+	_dialogue_box = DialogueBoxScript.new()
+	_dialogue_box.node_selected.connect(_on_story_node_selected)
+	add_child(_dialogue_box)
+	var debug_panel := DebugPanelScript.new()
+	debug_panel.request_scene.connect(_on_debug_scene)
+	debug_panel.request_form.connect(apply_form)
+	debug_panel.request_map.connect(load_map)
+	add_child(debug_panel)
+
+func _physics_process(delta: float) -> void:
+	if DialogueManager.is_playing() or StoryManager.current_node_id != "":
+		_player.velocity = Vector2.ZERO
+		return
+	var direction := Vector2.ZERO
+	if Input.is_action_pressed("move_left"):
+		direction.x -= 1.0
+	if Input.is_action_pressed("move_right"):
+		direction.x += 1.0
+	if Input.is_action_pressed("move_up"):
+		direction.y -= 1.0
+	if Input.is_action_pressed("move_down"):
+		direction.y += 1.0
+	if direction == Vector2.ZERO:
+		_player.velocity = Vector2.ZERO
+		GameState.add_stat("stamina", STAMINA_REGEN * delta)
+		return
+	direction = direction.normalized()
+	var sprinting := Input.is_action_pressed("sprint") and GameState.get_stat("stamina") > 0.0
+	var speed := SPRINT_SPEED if sprinting else PLAYER_SPEED
+	_player.velocity = direction * speed
+	_player.move_and_slide()
+	_keep_player_in_view()
+	if sprinting:
+		GameState.add_stat("stamina", -STAMINA_DRAIN * delta)
+		_sprint_accum += delta
+		if _sprint_accum >= SPRINT_TIRED_SECONDS:
+			_sprint_accum = 0.0
+			StatusEffectManager.apply("tired")
+	else:
+		GameState.add_stat("stamina", STAMINA_REGEN * delta)
+	_check_triggers()
+
+func _check_triggers() -> void:
+	var hits := MapManager.check_triggers(_player.global_position)
+	for trigger in hits:
+		if not (trigger is Dictionary):
+			continue
+		var actions: Variant = trigger.get("actions", [])
+		if actions is Array:
+			MapManager.apply_actions(actions, {"trigger_id": str(trigger.get("id", "")), "label": str(trigger.get("label", ""))})
+			break
+
+func load_map(map_id: String) -> void:
+	if not MapManager.load_map(map_id):
+		return
+	current_map_id = map_id
+	current_scene_id = map_id
+	_rebuild_map_visuals()
+
+func _on_map_loaded(_map_id: String, _map_data: Dictionary) -> void:
+	_player.global_position = MapManager.get_spawn()
+	_room_label.text = GameState.ui_text("current_area") + str(MapManager._dget(MapManager.current_map, "name", _map_id))
+	_map_label.text = "地图 " + current_map_id
+
+func _rebuild_map_visuals() -> void:
+	for child in _collision_layer.get_children():
+		child.queue_free()
+	for child in _trigger_layer.get_children():
+		child.queue_free()
+	var old_bg := _world.get_node_or_null("Background")
+	if old_bg != null:
+		old_bg.queue_free()
+	var bg := ColorRect.new()
+	bg.name = "Background"
+	bg.color = MapManager.get_background_color()
+	bg.size = MapManager.get_world_size()
+	_world.add_child(bg)
+	_world.move_child(bg, 0)
+	# 数据驱动底图：优先用地图 background_image，缺省用校园俯视图 YYDS.png（保留纯色兜底）
+	var bg_path := str(MapManager._dget(MapManager.current_map, "background_image", "res://assets/images/YYDS.png"))
+	if not bg_path.begins_with("res://"):
+		bg_path = "res://assets/images/YYDS.png"
+	var bg_tex := load(bg_path) as Texture2D
+	if bg_tex != null:
+		var bg_sprite := Sprite2D.new()
+		bg_sprite.name = "BackgroundImage"
+		bg_sprite.texture = bg_tex
+		var ws: Vector2 = MapManager.get_world_size()
+		bg_sprite.position = ws * 0.5
+		bg_sprite.scale = Vector2(ws.x / float(bg_tex.get_width()), ws.y / float(bg_tex.get_height()))
+		_world.add_child(bg_sprite)
+		_world.move_child(bg_sprite, 1)
+	for decoration in MapManager.get_decorations():
+		_draw_decoration(decoration)
+	for box in MapManager.get_collision_boxes():
+		_draw_rect(_collision_layer, box, Color(0.9, 0.7, 0.3, 0.35))
+	for trigger in MapManager.get_triggers():
+		var rect: Variant = trigger.get("rect", []) if trigger is Dictionary else []
+		if rect is Array and rect.size() >= 4:
+			_draw_rect(_trigger_layer, rect, Color(0.4, 0.8, 1.0, 0.22))
+	_hint_label.text = "触发器 " + str(MapManager.get_triggers().size()) + " · 碰撞 " + str(MapManager.get_collision_boxes().size())
+
+func _draw_decoration(decoration: Variant) -> void:
+	if not (decoration is Dictionary):
+		return
+	var kind := str(decoration.get("type", ""))
+	var rgb: Variant = decoration.get("color", [120, 120, 120])
+	var color := Color(0.5, 0.5, 0.5)
+	if rgb is Array and rgb.size() >= 3:
+		color = Color(float(rgb[0]) / 255.0, float(rgb[1]) / 255.0, float(rgb[2]) / 255.0)
+	if kind == "rect":
+		_draw_rect(_world, decoration.get("rect", []), color)
+	elif kind == "circle":
+		var center: Variant = decoration.get("center", [0, 0])
+		var radius := float(decoration.get("radius", 0))
+		if center is Array and center.size() >= 2:
+			var circle := ColorRect.new()
+			circle.position = Vector2(float(center[0]) - radius, float(center[1]) - radius)
+			circle.size = Vector2(radius * 2, radius * 2)
+			circle.color = color
+			_world.add_child(circle)
+
+func _draw_rect(parent: Node2D, rect: Variant, color: Color) -> void:
+	if not (rect is Array) or rect.size() < 4:
+		return
+	var r := ColorRect.new()
+	r.position = Vector2(float(rect[0]), float(rect[1]))
+	r.size = Vector2(float(rect[2]), float(rect[3]))
+	r.color = color
+	parent.add_child(r)
+
+func _keep_player_in_view() -> void:
+	var world_size := MapManager.get_world_size()
+	_player.position.x = clampf(_player.position.x, 20.0, maxf(20.0, world_size.x - 20.0))
+	_player.position.y = clampf(_player.position.y, 60.0, maxf(60.0, world_size.y - 20.0))
+	var cam_target := _player.global_position - get_viewport_rect().size * 0.5
+	_world.position = -cam_target
+
+func enter_scene(scene_id: String) -> void:
+	if MapManager.maps.has(scene_id):
+		load_map(scene_id)
+		return
+	if scene_id == "classroom" and MapManager.maps.has("classroom_main"):
+		load_map("classroom_main")
+		return
+	if scene_id == "campus" and MapManager.maps.has("campus_main"):
+		load_map("campus_main")
+		return
+	current_scene_id = scene_id
+	EventManager.enter_scene(scene_id)
+
+func apply_form(form_id: String) -> void:
+	var forms: Dictionary = GameState._dget(GameState.data, "campus_forms", {})
+	var config: Variant = GameState._dget(forms, form_id, {})
+	if not (config is Dictionary) or config.is_empty():
+		push_warning("CampusScene: 未定义形态 " + form_id)
+		return
+	current_form = form_id
+	current_overlay = config.get("overlay", null)
+	_world.modulate = _hex_color(str(config.get("tint", "#FFFFFF")))
+	_form_label.text = GameState.ui_text("form_prefix") + str(config.get("name", form_id))
+
+func _hex_color(hex: String) -> Color:
+	if hex.begins_with("#"):
+		hex = hex.substr(1)
+	if hex.length() == 6:
+		hex += "FF"
+	return Color.from_string("#" + hex, Color.WHITE)
+
+func _on_story_chapter_started(chapter_id: String, title: String) -> void:
+	_dialogue_source = "story"
+	_hint_label.text = "章节：" + title
+
+func _queue_dialogue(dialogue_id: String, _title: String) -> void:
+	# 单一真相源：装配 StoryManager 节点图，UI 由 node_entered 信号驱动。
+	_dialogue_source = "story"
+	if StoryManager.play_graph(dialogue_id):
+		_hint_label.text = "对话：" + dialogue_id
+
+func _on_story_node_selected(dialogue_id: String, node_id: String, option_index: int) -> void:
+	if _dialogue_source == "manager":
+		DialogueManager.advance()
+		return
+	# UI 只回传意图；上下文已在 StoryManager 内，按选项索引推进即可。
+	if option_index < 0:
+		StoryManager.advance()
+	else:
+		StoryManager.choose_option(option_index)
+
+func _on_dialogue_manager_started(dialogue_id: String, lines: Array) -> void:
+	_dialogue_source = "manager"
+	var display_lines: Array = []
+	for i in range(lines.size()):
+		var line: Dictionary = lines[i] if lines[i] is Dictionary else {}
+		display_lines.append({
+			"speaker": str(line.get("speaker", "")),
+			"text": str(line.get("text", "")),
+			"portrait": str(line.get("pose", "")),
+			"node_id": str(i),
+			"options": [],
+		})
+	if display_lines.size() > 0:
+		_dialogue_box.start_data(display_lines, dialogue_id)
+		_hint_label.text = "对话：" + dialogue_id
+
+func _on_story_node_entered(node_id: String, node: Dictionary) -> void:
+	if _dialogue_source != "story":
+		return
+	var display: Dictionary = node.duplicate()
+	display["node_id"] = node_id
+	_dialogue_box.show_node(StoryManager.current_id, node_id, display)
+	var opts: Variant = node.get("options", [])
+	_hint_label.text = "对话：" + StoryManager.current_id + " · 节点 " + node_id + (" · 请选择" if opts is Array and opts.size() > 0 else "")
+
+func _on_story_finished(_chapter_id: String) -> void:
+	_dialogue_box.hide()
+	_hint_label.text = "方向键移动 · Shift 疾跑 · F9 开发工具"
+
+func _on_story_reloaded() -> void:
+	pass
+
+func _call_deferred_queue(scene_name: String, payload: Dictionary) -> void:
+	_scene_queue.append([scene_name, payload])
+	if _scene_queue.size() == 1:
+		_process_scene_queue()
+
+func _process_scene_queue() -> void:
+	while _scene_queue.size() > 0:
+		var item: Array = _scene_queue[0]
+		_handle_scene_request(str(item[0]), item[1])
+		_scene_queue.pop_front()
+
+func _on_story_action(scene_name: String, payload: Dictionary) -> void:
+	_call_deferred_queue(scene_name, payload)
+
+func _on_map_action(action_type: String, payload: Dictionary) -> void:
+	var action: Dictionary = payload.get("action", {})
+	match action_type:
+		"chapter":
+			var ref := str(action.get("id", ""))
+			var id := ref.substr(8) if ref.begins_with("chapter:") else ref
+			_call_deferred_queue("chapter", {"id": id})
+		"dialogue":
+			var ref := str(action.get("id", ""))
+			var id := ref.substr(9) if ref.begins_with("dialogue:") else ref
+			_call_deferred_queue("dialogue", {"id": id})
+		"minigame":
+			var ref := str(action.get("id", ""))
+			var id := ref.substr(10) if ref.begins_with("minigame:") else ref
+			_hint_label.text = "小游戏：" + id + "（占位，待接入）"
+		"map":
+			var ref := str(action.get("id", ""))
+			var id := ref.substr(4) if ref.begins_with("map:") else ref
+			_call_deferred_queue("map", {"id": id})
+		"classroom":
+			_call_deferred_queue("classroom", {})
+		"spawn", "spawn_at":
+			var value: Variant = action.get("value", null)
+			if value is Array and value.size() >= 2:
+				_player.global_position = Vector2(float(value[0]), float(value[1]))
+		"trigger_active":
+			var tid := str(action.get("id", ""))
+			MapManager.set_trigger_active(tid, bool(action.get("value", true)))
+		_:
+			_hint_label.text = "未处理动作：" + action_type
+
+func _handle_scene_request(scene_name: String, payload: Dictionary) -> void:
+	match scene_name:
+		"chapter":
+			var id := str(payload.get("id", ""))
+			_dialogue_source = "story"
+			if StoryManager.play_chapter(id):
+				GameState.set_chapter(maxi(GameState.chapter, 1))
+		"dialogue":
+			_queue_dialogue(str(payload.get("id", "")), "")
+		"map":
+			var id := str(payload.get("id", ""))
+			if id == "":
+				id = "campus_main"
+			load_map(id)
+			_hint_label.text = ""
+		"classroom":
+			load_map("classroom_main")
+			EventManager.enter_scene("classroom")
+			_hint_label.text = "进入教室"
+		"minigame":
+			_hint_label.text = "小游戏：" + str(payload.get("id", "")) + "（占位，待接入）"
+		"spawn":
+			var value: Variant = payload.get("value", null)
+			if value is Array and value.size() >= 2:
+				_player.global_position = Vector2(float(value[0]), float(value[1]))
+		_:
+			push_warning("CampusScene: 未知场景请求 " + scene_name)
+
+func _on_event_fired(event_id: String, dialogue_id: String) -> void:
+	_fired_events.append(event_id)
+	_smoke_dialogue_id = dialogue_id
+	# 对话由 DialogueManager.play 启动，经 dialogue_started 信号显示
+
+func _on_debug_scene(scene_id: String) -> void:
+	_handle_scene_request(scene_id, {})
+
+func run_smoke_test() -> void:
+	print("[SMOKE] chain: status -> scene -> event -> dialogue -> on_end")
+	_fired_events.clear()
+	var tier_targets := {
+		"xq_tired_75": 80, "xq_tired_60": 65, "xq_tired_40": 45,
+		"xq_tired_20": 25, "xq_tired_0": 0
+	}
+	var dialog_order := ["xq_tired_75", "xq_tired_60", "xq_tired_40", "xq_tired_20", "xq_tired_0"]
+	var tier_ok := true
+	for dialogue_id in dialog_order:
+		var target := int(tier_targets[dialogue_id])
+		GameState.add_affection("xingqi", target - GameState.get_affection("xingqi"))
+		StatusEffectManager.apply("tired")
+		EventManager.enter_scene("classroom")
+		var guard := 0
+		while DialogueManager.is_playing() and guard < 50:
+			DialogueManager.advance()
+			guard += 1
+		var hit = _smoke_dialogue_id == dialogue_id
+		tier_ok = tier_ok and hit
+		print("[SMOKE] affection=", target, " -> ", _smoke_dialogue_id, " hit=", hit)
+	var tired_removed := not GameState.has_status("tired")
+	var social_blocked := GameState.add_iq("social", 0.5) == 0.0
+	var academic_added := GameState.add_iq("academic", 0.5) == 0.5
+	var influence_ok := GameState.get_stat("influence") == 0.0
+	print("[SMOKE] tier_ok=", tier_ok, " tired_removed=", tired_removed,
+		" iq social_blocked=", social_blocked, " academic_added=", academic_added,
+		" influence_ok=", influence_ok)
+	var passed := tier_ok and tired_removed and social_blocked and academic_added and influence_ok
+	print("[SMOKE] RESULT: ", "PASS" if passed else "FAIL")
+	get_tree().quit(0 if passed else 1)

@@ -1,0 +1,10 @@
+{
+  "xingqi": { "name": "星琪线", "char": "xingqi", "module": "RouteXingqi", "form": "normal", "unlock_affection": 60 },
+  "xingying": { "name": "星颖线", "char": "xingying", "module": "RouteXingying", "form": "blood", "unlock_affection": 60 },
+  "xingjing": { "name": "星境线", "char": "xingjing", "module": "RouteXingjing", "form": "normal", "unlock_affection": 60 },
+  "xingzhi": { "name": "星芷线", "char": "xingzhi", "module": "RouteXingzhi", "form": "digital", "unlock_affection": 60 },
+  "xingyue": { "name": "星月线", "char": "xingyue", "module": "RouteXingyue", "form": "normal", "unlock_affection": 60 },
+  "xingjue": { "name": "星绝线", "char": "xingjue", "module": "RouteXingjue", "form": "normal", "unlock_affection": 60 },
+  "xingqi2": { "name": "星淇线", "char": "xingqi2", "module": "RouteXingqi2", "form": "night", "unlock_affection": 60 },
+  "xingzhou": { "name": "星洲线", "char": "xingzhou", "module": "RouteXingzhou", "form": "normal", "unlock_affection": 60 }
+}
