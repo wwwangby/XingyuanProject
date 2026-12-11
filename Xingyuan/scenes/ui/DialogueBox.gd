@@ -13,6 +13,32 @@ var _dialogue_id := ""
 var _index := 0
 var _awaiting_choice := false
 var _story_mode := false
+var _portrait: Sprite2D
+var _portrait_marks := {"xingqi": "player"}
+
+
+func _make_portrait() -> void:
+	if _portrait != null and is_instance_valid(_portrait):
+		return
+	_portrait = Sprite2D.new()
+	_portrait.name = "Portrait"
+	_portrait.position = Vector2(135, -115)
+	add_child(_portrait)
+
+
+func _set_portrait(mark: String) -> void:
+	_make_portrait()
+	if not FileAccess.file_exists("res://assets/images/" + mark + ".jpg"):
+		mark = "player"
+	var path: String = "res://assets/images/" + mark + ".jpg"
+	var tex := load(path) as Texture2D
+	if tex == null:
+		_portrait.texture = null
+		return
+	_portrait.texture = tex
+	var target_h := 180.0
+	_portrait.scale = Vector2(target_h / float(tex.get_height()), target_h / float(tex.get_height()))
+	_portrait.position.x = 135.0
 
 func _ready() -> void:
 	layer = 50
@@ -72,6 +98,14 @@ func _show_line() -> void:
 		return
 	var line: Dictionary = _lines[_index]
 	_speaker.text = str(line.get("speaker", ""))
+	var mark := str(line.get("portrait", ""))
+	if mark == "":
+		var speaker := str(line.get("speaker", ""))
+		for key in _portrait_marks.keys():
+			if speaker.find(str(key)) >= 0:
+				mark = str(_portrait_marks[key])
+				break
+	_set_portrait(mark)
 	_text.text = str(line.get("text", ""))
 	var opts: Variant = line.get("options", [])
 	_awaiting_choice = opts is Array and opts.size() > 0

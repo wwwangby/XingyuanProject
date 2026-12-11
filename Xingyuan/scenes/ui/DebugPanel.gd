@@ -5,6 +5,11 @@ extends CanvasLayer
 signal request_scene(scene_id)
 signal request_form(form_id)
 signal request_map(map_id)
+signal request_map_save()
+signal request_map_load()
+signal request_editor_toggle()
+signal request_pixel_rebuild()
+signal request_pixel_export()
 
 const REFRESH_INTERVAL := 0.25
 
@@ -87,6 +92,13 @@ func _ready() -> void:
 	_add_button(actions, "重置运行时", "reset", null)
 	_add_button(actions, "运行链路自检", "smoke", null)
 
+	_add_section(actions, "地图编辑器 / Map Editor")
+	_add_button(actions, "编辑触发器 / 碰撞箱（F8）", "editor_toggle", null)
+	_add_button(actions, "保存地图编辑", "map_save", null)
+	_add_button(actions, "读取地图编辑", "map_load", null)
+	_add_button(actions, "重建像素地图", "pixel_rebuild", null)
+	_add_button(actions, "导出像素地图 PNG", "pixel_export", null)
+
 	_refresh()
 	visible = OS.is_debug_build() and _visible_in_debug
 
@@ -153,6 +165,16 @@ func _on_action(action: String, arg: Variant) -> void:
 			StoryManager.play_graph(str(arg))
 		"map":
 			request_map.emit(str(arg))
+		"editor_toggle":
+			request_editor_toggle.emit()
+		"map_save":
+			request_map_save.emit()
+		"map_load":
+			request_map_load.emit()
+		"pixel_rebuild":
+			request_pixel_rebuild.emit()
+		"pixel_export":
+			request_pixel_export.emit()
 		"reload_data":
 			StoryManager.load_game_data()
 			MapManager.load_maps()

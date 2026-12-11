@@ -4,6 +4,7 @@ extends Node2D
 const StatusBookScript := preload("res://scenes/ui/StatusBook.gd")
 const DialogueBoxScript := preload("res://scenes/ui/DialogueBox.gd")
 const DebugPanelScript := preload("res://scenes/ui/DebugPanel.gd")
+const MapEditorScript := preload("res://scenes/ui/MapEditor.gd")
 
 const PLAYER_SPEED := 250.0
 const SPRINT_SPEED := 460.0
@@ -16,6 +17,8 @@ var current_map_id := ""
 var current_form := "normal"
 var current_overlay: Variant = null
 var _view: Vector2 = Vector2.ZERO
+var _cam_pos: Vector2 = Vector2.ZERO
+var _cam_init := false
 var _world: Node2D
 var _collision_layer: Node2D
 var _trigger_layer: Node2D
@@ -30,6 +33,8 @@ var _fired_events: Array = []
 var _smoke_dialogue_id := ""
 var _scene_queue: Array = []
 var _dialogue_source := "story"
+var _map_editor: Node2D
+var _editor_hint: Label
 
 func _ready() -> void:
 	_build_world()
@@ -67,6 +72,14 @@ func _build_world() -> void:
 	_world.add_child(_trigger_layer)
 	_player = CharacterBody2D.new()
 	_player.name = "Player"
+	var body_sprite := Sprite2D.new()
+	body_sprite.name = "Body"
+	var player_tex := load("res://assets/images/player.jpg") as Texture2D
+	if player_tex != null:
+		body_sprite.texture = player_tex
+		body_sprite.scale = Vector2(46.0 / float(player_tex.get_width()), 46.0 / float(player_tex.get_height()))
+		body_sprite.position = Vector2(0, 0)
+		_player.add_child(body_sprite)
 	var collider := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2(26, 46)
@@ -104,7 +117,20 @@ func _build_hud() -> void:
 	debug_panel.request_scene.connect(_on_debug_scene)
 	debug_panel.request_form.connect(apply_form)
 	debug_panel.request_map.connect(load_map)
+	debug_panel.request_map_save.connect(_on_request_map_save)
+	debug_panel.request_map_load.connect(_on_request_map_load)
+	debug_panel.request_editor_toggle.connect(_on_request_editor_toggle)
+	debug_panel.request_pixel_rebuild.connect(_on_request_pixel_rebuild)
+	debug_panel.request_pixel_export.connect(_on_request_pixel_export)
 	add_child(debug_panel)
+
+	_map_editor = MapEditorScript.new()
+	_map_editor.name = "MapEditor"
+	_world.add_child(_map_editor)
+	_editor_hint = Label.new()
+	_editor_hint.position = Vector2(24, 128)
+	_editor_hint.visible = false
+	hud.add_child(_editor_hint)
 
 func _physics_process(delta: float) -> void:
 	if DialogueManager.is_playing() or StoryManager.current_node_id != "":
@@ -155,9 +181,12 @@ func load_map(map_id: String) -> void:
 	current_map_id = map_id
 	current_scene_id = map_id
 	_rebuild_map_visuals()
+	if _map_editor != null:
+		_map_editor.bind_map(map_id)
 
 func _on_map_loaded(_map_id: String, _map_data: Dictionary) -> void:
 	_player.global_position = MapManager.get_spawn()
+	_cam_init = false
 	_room_label.text = GameState.ui_text("current_area") + str(MapManager._dget(MapManager.current_map, "name", _map_id))
 	_map_label.text = "地图 " + current_map_id
 
@@ -176,9 +205,9 @@ func _rebuild_map_visuals() -> void:
 	_world.add_child(bg)
 	_world.move_child(bg, 0)
 	# 数据驱动底图：优先用地图 background_image，缺省用校园俯视图 YYDS.png（保留纯色兜底）
-	var bg_path := str(MapManager._dget(MapManager.current_map, "background_image", "res://assets/images/YYDS.png"))
+	var bg_path := str(MapManager._dget(MapManager.current_map, "background_image", "res://assets/images/campus_pixel.png"))
 	if not bg_path.begins_with("res://"):
-		bg_path = "res://assets/images/YYDS.png"
+		bg_path = "res://assets/images/campus_pixel.png"
 	var bg_tex := load(bg_path) as Texture2D
 	if bg_tex != null:
 		var bg_sprite := Sprite2D.new()
@@ -232,8 +261,16 @@ func _keep_player_in_view() -> void:
 	var world_size := MapManager.get_world_size()
 	_player.position.x = clampf(_player.position.x, 20.0, maxf(20.0, world_size.x - 20.0))
 	_player.position.y = clampf(_player.position.y, 60.0, maxf(60.0, world_size.y - 20.0))
-	var cam_target := _player.global_position - get_viewport_rect().size * 0.5
-	_world.position = -cam_target
+	var view := get_viewport_rect().size
+	var cam_target := _player.global_position - view * 0.5
+	cam_target.x = clampf(cam_target.x, 0.0, maxf(0.0, world_size.x - view.x))
+	cam_target.y = clampf(cam_target.y, 0.0, maxf(0.0, world_size.y - view.y))
+	if not _cam_init:
+		_cam_pos = cam_target
+		_cam_init = true
+	else:
+		_cam_pos = _cam_pos.lerp(cam_target, 1.0 - exp(-12.0 * get_physics_process_delta_time()))
+	_world.position = -_cam_pos.round()
 
 func enter_scene(scene_id: String) -> void:
 	if MapManager.maps.has(scene_id):
@@ -398,6 +435,54 @@ func _on_event_fired(event_id: String, dialogue_id: String) -> void:
 
 func _on_debug_scene(scene_id: String) -> void:
 	_handle_scene_request(scene_id, {})
+
+func _on_request_editor_toggle() -> void:
+	if _map_editor == null:
+		return
+	_map_editor.set_active(not _map_editor.is_active())
+	_editor_hint.visible = _map_editor.is_active()
+	_editor_hint.text = "地图编辑中（" + _map_editor.get_mode_name() + "）· 1/2 切换 · 左键拖拽画框 · 右键删除 · F8 退出"
+	_hint_label.text = _editor_hint.text
+
+
+func _on_request_map_save() -> void:
+	if _map_editor != null and _map_editor.save_edits():
+		_hint_label.text = "地图编辑已保存到 user://map_edits/" + current_map_id + ".json"
+	else:
+		_hint_label.text = "保存失败：未绑定地图"
+
+
+func _on_request_map_load() -> void:
+	if _map_editor != null and _map_editor.load_edits(current_map_id):
+		_hint_label.text = "已读取地图编辑"
+	else:
+		_hint_label.text = "没有该地图的编辑存档"
+
+
+func _on_request_pixel_rebuild() -> void:
+	var src := "res://assets/images/YYDS.png"
+	var dst := "res://assets/images/campus_pixel.png"
+	var script := "res://tools/map_pixelize.py"
+	var py := "C:/Users/admin/.dsh/dsh-runtimes/dsh-next-primary-runtime/dependencies/python/python.exe"
+	if not FileAccess.file_exists(script):
+		_hint_label.text = "像素脚本缺失：" + script
+		return
+	var args := [ProjectSettings.globalize_path(script), ProjectSettings.globalize_path(src), ProjectSettings.globalize_path(dst), "5"]
+	var output: Array = []
+	var code := OS.execute(py, args, output, true)
+	if code == 0:
+		_rebuild_map_visuals()
+		_hint_label.text = "像素地图已重建"
+	else:
+		_hint_label.text = "像素重建失败 code=" + str(code)
+
+
+func _on_request_pixel_export() -> void:
+	if _map_editor == null:
+		return
+	var path: String = _map_editor.export_full_map()
+	_hint_label.text = "地图导出：" + (path if path != "" else "失败")
+
 
 func run_smoke_test() -> void:
 	print("[SMOKE] chain: status -> scene -> event -> dialogue -> on_end")

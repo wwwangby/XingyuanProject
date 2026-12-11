@@ -22,7 +22,7 @@ Xingyuan/
 ├── project.godot                 # Godot 4.7 工程配置（autoload / 窗口 / 渲染）
 ├── assets/                       # 字体与图片资源（原样保留）
 │   ├── fonts/simkai.ttf
-│   └── images/                   # 背景、角色、装饰素材
+│   └── images/                   # 背景、角色、装饰素材（含 campus_pixel.png 像素风地图）
 ├── autoload/                     # 全局单例（机制层，零剧情硬编码）
 │   ├── GameState.gd              # 唯一真相源：属性/好感/信任/状态/flag/背包/章节 + data/*.json 装载
 │   ├── TimeManager.gd            # 双时钟：现实 tick 与游戏分钟/时段/日期严格分离
@@ -44,6 +44,7 @@ Xingyuan/
 │   └── ui/
 │       ├── DialogueBox.gd        # 对话 UI：台词、选项按钮、数字键 1-9、空格推进
 │       ├── DebugPanel.gd         # 前端开发工具面板（F9）
+│       ├── MapEditor.gd          # 前端地图编辑器：F8 显隐 / 1-2 模式 / 拖拽画框 / 右键删除
 │       └── StatusBook.gd         # 状态书（B）
 └── README.md                     # 本文件
 ```
@@ -105,3 +106,13 @@ Xingyuan/
 - 2026-12-11（收尾修复）：修正 --smoke 自检说明中 run_smoke_test() 被换行符吞掉首字母的文档错误（实际函数与自检均已验证 PASS）；将 galgame/ 原版自带的 38 个 __pycache__/*.pyc 编译缓存从版本控制移除（物理文件保留，.gitignore 新增 __pycache__/ 与 *.py[cod]）。
 
 > 说明：Godot 4.7.2 引擎二进制体积较大，未纳入 Git 仓库。若从 GitHub clone 后 tools/Godot4.7.2/ 不存在，请从 https://godotengine.org/download 下载 Godot 4.7.2 Windows 64 位，把 Godot_v4.7.2-stable_win64.exe 与 _console.exe 放到该目录；或直接用系统已安装的 Godot 打开 Xingyuan/project.godot 按 F5。当前工作区已内置引擎，双击 bat 即可运行。
+
+
+## 9. 2026-12-12 更新补充
+
+- 存档/读档按钮接入 F9 面板。
+- 角色对话立绘（缺失回退 player.jpg）。
+- 玩家 Sprite2D + 平滑相机（消除抖动）。
+- 像素风地图 campus_pixel.png 与 tools/map_pixelize.py。
+- F8 地图编辑器（触发器/碰撞箱前端编辑，差分保存）。
+- --smoke 自检 PASS。

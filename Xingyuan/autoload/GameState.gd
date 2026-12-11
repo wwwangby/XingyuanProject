@@ -26,7 +26,7 @@ const STAT_BOUNDS := {
 const INPUT_ACTIONS := {
 	"move_left": KEY_A, "move_right": KEY_D, "move_up": KEY_W, "move_down": KEY_S,
 	"sprint": KEY_SHIFT, "toggle_book": KEY_B,
-	"ui_debug_panel": KEY_F9
+	"ui_debug_panel": KEY_F9, "map_editor_toggle": KEY_F8
 }
 
 var data: Dictionary = {}
