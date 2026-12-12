@@ -1,14 +1,14 @@
 extends CanvasLayer
 ## 剧情节点编辑器（Godot 4.7）：F7 显隐。
 ## 左侧选章节/对话图，中间列节点，右侧编辑台词、立绘、背景、下一节点、选项与 effects。
-## 保存写入 user://story_edits/<graph_id>.json（不覆盖 res:// 原始文件），
+## 保存写入 story_edits/<graph_id>.json（Storage 目录，默认 user://，不覆盖 res:// 原始文件），
 ## StoryManager.load_game_data() 会自动把覆盖层贴回内存，保存后立刻生效。
 
 signal changed()
 signal saved(graph_id: String, kind: String)
 signal request_play(graph_id: String, kind: String)
 
-const EDIT_DIR := "user://story_edits"
+const EDIT_DIR := "story_edits"   # 相对 Storage.base_dir
 const FONT_PATH := "res://assets/fonts/simkai.ttf"
 
 var _active := false
@@ -566,17 +566,15 @@ func _on_new_graph_confirmed() -> void:
 func _save_payload() -> bool:
 	if _graph_id == "":
 		return false
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(EDIT_DIR))
 	var payload := {"kind": _kind, "id": _graph_id, "doc": _doc}
-	var f := FileAccess.open(EDIT_DIR + "/" + _graph_id + ".json", FileAccess.WRITE)
-	if f == null:
-		_status.text = "写入失败：" + EDIT_DIR + "/" + _graph_id + ".json"
+	var rel := EDIT_DIR + "/" + _graph_id + ".json"
+	if not Storage.write_text(rel, JSON.stringify(payload, "  ")):
+		_status.text = "写入失败：" + Storage.path(rel)
 		return false
-	f.store_string(JSON.stringify(payload, "  "))
-	f.close()
 	_dirty = false
 	saved.emit(_graph_id, _kind)
 	return true
+
 
 
 func _on_save() -> void:
@@ -584,7 +582,7 @@ func _on_save() -> void:
 		_on_apply_fields()
 	if _save_payload():
 		StoryManager.load_game_data()
-		_status.text = "已保存到 " + EDIT_DIR + "/" + _graph_id + ".json 并热重载"
+		_status.text = "已保存到 " + Storage.display(EDIT_DIR + "/" + _graph_id + ".json") + " 并热重载"
 
 
 func _on_play() -> void:

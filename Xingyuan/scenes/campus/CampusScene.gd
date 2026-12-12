@@ -69,10 +69,13 @@ func _ready() -> void:
 	var chapter_ids := StoryManager.get_chapter_ids()
 	if chapter_ids.size() > 0 and str(chapter_ids[0]) == "prologue":
 		_call_deferred_queue("chapter", {"id": "prologue"})
-	if "--smoke" in OS.get_cmdline_args():
+	var cli := OS.get_cmdline_args() + OS.get_cmdline_user_args()
+	if "--smoke" in cli:
 		call_deferred("run_smoke_test")
-	if "--editor-smoke" in OS.get_cmdline_args():
+	if "--editor-smoke" in cli:
 		call_deferred("run_editor_smoke_test")
+	if "--shot" in cli:
+		call_deferred("run_shot")
 
 func _build_world() -> void:
 	_view = get_viewport_rect().size
@@ -156,7 +159,7 @@ func _build_hud() -> void:
 	_style_hud_label(_story_hint_label, 15)
 	_story_hint_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.62, 0.95))
 	_hint_label.add_theme_color_override("font_color", Color(0.68, 0.80, 0.96, 1.0))
-	_hint_label.text = "WASD 移动 · Shift 疾跑 · B 状态书 · F9 开发面板 · F8 地图编辑"
+	_hint_label.text = "WASD 移动 · Shift 疾跑 · B 状态书 · F9 开发面板 · F8 地图编辑 · F7 剧情编辑"
 
 	_controls_label = Label.new()
 	_controls_label.name = "ControlsHint"
@@ -166,7 +169,7 @@ func _build_hud() -> void:
 	_controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_style_hud_label(_controls_label, 14)
 	_controls_label.add_theme_color_override("font_color", Color(0.80, 0.87, 0.98, 0.85))
-	_controls_label.text = "WASD 移动 · Shift 疾跑 · B 状态书 · F9 面板 · F8 编辑"
+	_controls_label.text = "WASD 移动 · Shift 疾跑 · B 状态书 · F9 面板 · F8 地图 · F7 剧情"
 	hud.add_child(_controls_label)
 	add_child(StatusBookScript.new())
 	_dialogue_box = DialogueBoxScript.new()
@@ -535,7 +538,7 @@ func _on_request_editor_toggle() -> void:
 
 func _on_request_map_save() -> void:
 	if _map_editor != null and _map_editor.save_edits():
-		_hint_label.text = "地图编辑已保存到 user://map_edits/" + current_map_id + ".json"
+		_hint_label.text = "地图编辑已保存到 " + Storage.display("map_edits/" + current_map_id + ".json")
 	else:
 		_hint_label.text = "保存失败：未绑定地图"
 
@@ -617,7 +620,7 @@ func _on_story_editor_play(graph_id: String, kind: String) -> void:
 			_story_editor.set_active(false)
 
 func _on_story_editor_saved(graph_id: String, kind: String) -> void:
-	_hint_label.text = "剧情已保存：" + graph_id + "（" + kind + "，user://story_edits）"
+	_hint_label.text = "剧情已保存：" + graph_id + "（" + kind + "，" + Storage.display("story_edits/" + graph_id + ".json") + "）"
 
 func start_minigame(minigame_id: String) -> void:
 	if minigame_id == "":
@@ -747,3 +750,12 @@ func run_smoke_test() -> void:
 	var passed := tier_ok and tired_removed and social_blocked and academic_added and influence_ok
 	print("[SMOKE] RESULT: ", "PASS" if passed else "FAIL")
 	get_tree().quit(0 if passed else 1)
+
+
+func run_shot() -> void:
+	for i in 120:
+		await get_tree().process_frame
+	var img := get_viewport().get_texture().get_image()
+	img.save_png("C:/Files/XingyuanProject/tools/shot_campus.png")
+	print("[SHOT] saved ", img.get_width(), "x", img.get_height())
+	get_tree().quit()

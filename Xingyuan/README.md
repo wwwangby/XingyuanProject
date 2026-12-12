@@ -544,7 +544,16 @@ EventManager.event_fired ──────────► CampusScene._on_event
 
 ## 12. 存档
 
-`SaveManager.gd` → `user://save.json`（Windows: `%APPDATA%\Godot\app_userdata\星缘\save.json`）
+`SaveManager.gd` → `Storage.path("save.json")`。落盘位置**不写死**，由 `Storage` 单例启动时探测（见 §13.7）：
+
+| 优先级 | 位置 | 说明 |
+|---|---|---|
+| 1 | `$XINGYUAN_DATA_DIR` | 环境变量指定，测试/便携场景用 |
+| 2 | `user://`（`%APPDATA%\Godot\app_userdata\星缘\`） | 正常情况 |
+| 3 | `res://user_data/`（项目内） | `user://` 不可写时回落，**本机实测走的就是这条** |
+| 4 | `<引擎exe目录>/user_data/` | 只读介质时的最后选择 |
+
+启动日志会打印实际目录：`[Storage] 数据目录 = <路径>（回落：<原因>）`。
 
 ```jsonc
 {
@@ -559,6 +568,15 @@ EventManager.event_fired ──────────► CampusScene._on_event
 ```
 
 单档位（不是 PyGame 版的 10 槽）。`from_dict()` 全部做了类型校验与默认值回填，读坏档不会崩。
+
+`SaveManager` 现在只有四个入口，全部走 `Storage`，不直接碰 `FileAccess`：
+
+```gdscript
+func save_game() -> bool          # Storage.write_text("save.json", JSON.stringify(...))
+func load_game() -> bool          # Storage.exists → Storage.read_text
+func has_save() -> bool           # Storage.exists("save.json")
+func delete_save() -> bool        # Storage.remove("save.json")
+```
 
 > 与原版差异：PyGame 版启动时 `clear_player_profile()` **清空进度**；Godot 版**不清空**，`has_save()` 可判存在。若要做"标题页新游戏/读档"分流，需在主场景启动处读 `has_save()`。
 
@@ -745,10 +763,11 @@ func drop_overlay(graph_id: String) -> bool
 两个编辑器都是「拖一下就改数据」的类型，光编译通过不算数，所以补了一条端到端断言：
 
 ```powershell
-$env:APPDATA = "C:\Files\XingyuanProject\.tmp_appdata"   # 关键，见下方说明
 & "..\tools\Godot4.7.2\Godot_v4.7.2-stable_win64_console.exe" --headless `
   --path "C:\Files\XingyuanProject\Xingyuan" --editor-smoke
 ```
+
+> 不再需要改 `$env:APPDATA`。写入路径统一走 `Storage`（§13.7），`user://` 不可写时自动回落到项目内 `user_data/`。
 
 它跑两段：
 
@@ -759,14 +778,50 @@ PASS 输出：
 
 ```
 [EDITOR] chain: map rect -> convert -> save -> story node -> overlay
-[EDITOR] rect_ok=true convert_ok=true select_ok=true new_id=edit_trigger_726138
-[EDITOR] map_save_ok=true path=user://map_edits/campus_main.json
+[EDITOR] rect_ok=true convert_ok=true select_ok=true new_id=edit_trigger_707440
+[EDITOR] map_save_ok=true path=C:/Files/XingyuanProject/Xingyuan/user_data/map_edits/campus_main.json
 [EDITOR] story_save_ok=true overlay_applied=true
 [EDITOR] overlay_dropped=true
 [EDITOR] RESULT: PASS
 ```
 
-> **`$env:APPDATA` 必须改指**：无头模式下若 `APPDATA` 指向真实用户目录，沙箱会让 `FileAccess.open("user://…", WRITE)` 返回 `ERR_CANT_OPEN(12)`，连 `C:/Windows/Temp` 也写不进去（`res://` 反而 err=0）。指到项目内目录后 `user_data_dir` 变成 `<项目>/.tmp_appdata/Godot/app_userdata/星缘`，一切正常。跑完记得删 `.tmp_appdata`。
+### 13.7 存储层 `autoload/Storage.gd`（161 行）
+
+原问题：本机（以及部分受限环境）对 `user://` 的任何写入都返回 `ERR_CANT_OPEN(12)`，导致存档、地图编辑、剧情覆盖层**全部静默失败**。以前靠外部改 `$env:APPDATA` 绕过，一换机器/一换 shell 就复发。
+
+修法：把「写到哪」变成**启动时探测一次**的全局决策，业务代码只认相对路径。
+
+```gdscript
+# 探测链：XINGYUAN_DATA_DIR → user:// → res://user_data → <exe>/user_data → user://
+# 判据是「真的写一个探针文件再删掉」，DirAccess.dir_exists() 会误报可写
+[Storage] 数据目录 = C:/Files/XingyuanProject/Xingyuan/user_data（回落：user:// 不可写（error 12），改用项目内 user_data）
+```
+
+| API | 返回 | 说明 |
+|---|---|---|
+| `path(rel)` | `String` | 相对路径 → 绝对路径；已带 `res://`/`user://`/`X:/` 的原样返回 |
+| `ensure_dir(rel)` | `bool` | 递归建目录 |
+| `write_text(rel, text)` | `bool` | UTF-8 写文件，自动建父目录 |
+| `read_text(rel)` | `String` | 读不到返回 `""`，不抛错 |
+| `exists(rel)` | `bool` | |
+| `remove(rel)` | `bool` | |
+| `list_files(rel, ext="")` | `Array` | 已排序，`ext` 形如 `".json"` |
+| `display(rel)` | `String` | 回落时给绝对路径，否则 `user://` + rel（给 UI 文案用） |
+| `migrate(old_rel)` | `bool` | 把老 `user://` 里的文件搬到新目录 |
+
+`Storage` 是 `project.godot` 里**第一个** autoload，其余单例的 `_ready()` 里就能直接用。
+
+已改造成走 `Storage` 的调用点（全项目 `user://` 直接引用已清零）：
+
+| 文件 | 改动 |
+|---|---|
+| `autoload/SaveManager.gd` | 整文件重写，4 个入口全走 `Storage` |
+| `autoload/StoryManager.gd` | `EDIT_DIR = "story_edits"`（相对）；覆盖层扫描改 `Storage.list_files` + `read_text`；`drop_overlay` 改 `Storage.remove`；新增 `get_overlay_path()` |
+| `scenes/ui/MapEditor.gd` | `_edit_path()` / `load_edits()` / `save_edits()` / `export_full_map()` 全改 `Storage` |
+| `scenes/ui/StoryEditor.gd` | `_save_payload()` 改 `Storage.write_text`，失败时状态栏显示绝对路径 |
+| `scenes/campus/CampusScene.gd` | 两处保存提示改 `Storage.display(...)` |
+
+> **踩坑**：把常量从 `"user://story_edits"` 改成相对 `"story_edits"` 后，`StoryEditor._save_payload()` 里那条旧的 `FileAccess.open(EDIT_DIR + ...)` 还在，于是文件写到了引擎 CWD 而不是 `Storage` 目录，`--editor-smoke` 表现为 `overlay_applied=false`。**改常量必须同步 grep 所有使用点。**
 
 ---
 
@@ -948,6 +1003,9 @@ CampusScene._ready()
 | `data/questions.json` | 三难度题库全空（小游戏暂用 `MinigameLayer.QUIZ_BANK` 内置 8 题兜底） | quiz 内容不可配置 |
 | `StoryManager._apply_effects` | `stats_enable` 是 `pass` | 数值面板「解锁」状态无处记录（需加 flag） |
 | `StoryManager._apply_ref` | 只认 `map/chapter/minigame/classroom` 四种前缀 | 新引用类型要同步改这里 |
+| `scenes/ui/MapEditor.gd` | 触发器 `actions` 目前只能手写 JSON 文本，没有可视化 action 编辑行 | 建完框还要去改文件，编辑器闭环差一步 |
+| `scenes/ui/StoryEditor.gd` | 选项的 `next` 只能手填节点 id，没有下拉选择 | 手滑写错 id 就静默走到 `_finish()` |
+| `autoload/Storage.gd` | `migrate()` 只在回落时手动调用，没有启动自动迁移 | 从 `user://` 换到 `user_data/` 的老档需要手动搬一次 |
 
 ## 17. 加内容的操作手册
 
@@ -1023,6 +1081,15 @@ CampusScene._ready()
 
 ## 20. 更新记录
 
+- **2026-12-12（存储层 Storage：修 `user://` 写入全面失败）**：
+  - **新增 `autoload/Storage.gd`（161 行）**：`user://` 不可写时（本机 `ERR_CANT_OPEN(12)`）自动回落到项目内 `user_data/`，判定方式是「写探针文件再删」。API：`path/ensure_dir/write_text/read_text/exists/remove/list_files/display/migrate`。作为 `project.godot` 的第一个 autoload。
+  - **改造 6 个调用点**：`SaveManager`（整文件重写）、`StoryManager`（覆盖层扫描 + `drop_overlay` + 新增 `get_overlay_path`）、`MapEditor`（`_edit_path`/`load_edits`/`save_edits`/`export_full_map`）、`StoryEditor`（`_save_payload`）、`CampusScene`（保存提示文案）。**全项目 `user://` 直接引用清零。**
+  - **`project.godot` 补注册 `input`**：`map_editor_toggle`(F8)、`story_editor_toggle`(F7) 原来只靠 `_unhandled_input` 里的裸 `KEY_F7/F8` 判断，现在正式进 input map；`GameState.INPUT_ACTIONS` 同步补 `story_editor_toggle`。
+  - **HUD 提示补 F7**：右上角与 `_controls_label` 现在显示「F9 面板 · F8 地图 · F7 剧情」。
+  - **`.gitignore` 补** `Xingyuan/user_data/`、`.tmp_appdata/`。
+  - **删掉 `$env:APPDATA` 外部 hack**：`--smoke` / `--editor-smoke` 现在在真实环境（不改任何环境变量）下直接双 `PASS`。
+  - **踩坑记录**：① PowerShell here-string 会把 tab 吞成空，写 GDScript 必须用「占位符 → `.replace("~", "\t")`」的写法，否则 `Parse Error: Expected indented block after function declaration`；② `$env:APPDATA` 一旦设过会**跨命令持久**，造成验证假通过，改完必须显式复位；③ 改常量（`user://x` → 相对路径）要同步 grep 所有使用它的 IO 调用点，漏一处就静默写错目录。
+  - `--smoke` / `--editor-smoke` 双 `PASS`。
 - **2026-12-12（可视化编辑器：拖拽建框 + 剧情节点编辑）**：
   - **新增 `scenes/ui/StoryEditor.gd`（643 行）**：F7 打开剧情节点编辑器。左侧列章节/对话图（读 `StoryManager.registry`），中间列节点，右侧编辑 `speaker / portrait / background / text / next / on_enter / options[]`；支持新建图、加删节点、设为起始、增删选项行、effects 文本直写、试玩、保存、写回。
   - **覆盖层机制**：`StoryManager` 加 `EDIT_DIR = "user://story_edits"`、`overlays` 字典、`_apply_story_overlays()`（`load_game_data()` 末尾自动调用）、`has_overlay()` / `get_overlay_count()` / `drop_overlay()`。保存写 `user://story_edits/<graph_id>.json`，**不动 `res://`**，热重载后立即生效。

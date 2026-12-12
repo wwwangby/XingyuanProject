@@ -10,7 +10,7 @@ signal action_scene_requested(scene_name: String, payload: Dictionary)
 signal data_reloaded()
 
 const GAME_ROOT := "res://data/game"
-const EDIT_DIR := "user://story_edits"
+const EDIT_DIR := "story_edits"   # 相对 Storage.base_dir
 
 var registry: Dictionary = {}
 var chapters: Dictionary = {}
@@ -55,17 +55,8 @@ func load_game_data() -> void:
 
 func _apply_story_overlays() -> void:
 	overlays = {}
-	var dir := DirAccess.open(EDIT_DIR)
-	if dir == null:
-		return
-	for file_name in dir.get_files():
-		if not file_name.ends_with(".json"):
-			continue
-		var file := FileAccess.open(EDIT_DIR + "/" + file_name, FileAccess.READ)
-		if file == null:
-			continue
-		var parsed: Variant = JSON.parse_string(file.get_as_text())
-		file.close()
+	for file_name in Storage.list_files(EDIT_DIR, ".json"):
+		var parsed: Variant = JSON.parse_string(Storage.read_text(EDIT_DIR + "/" + file_name))
 		if not (parsed is Dictionary):
 			continue
 		var kind := str(parsed.get("kind", "chapter"))
@@ -81,6 +72,8 @@ func _apply_story_overlays() -> void:
 	if overlays.size() > 0:
 		print("[StoryManager] 已套用 %d 个剧情覆盖层" % overlays.size())
 
+
+
 func has_overlay(graph_id: String) -> bool:
 	return overlays.has(graph_id)
 
@@ -88,13 +81,16 @@ func get_overlay_count() -> int:
 	return overlays.size()
 
 func drop_overlay(graph_id: String) -> bool:
-	var path := EDIT_DIR + "/" + graph_id + ".json"
-	if not FileAccess.file_exists(path):
+	if not Storage.remove(EDIT_DIR + "/" + graph_id + ".json"):
 		return false
-	var abs_path := ProjectSettings.globalize_path(EDIT_DIR + "/" + graph_id + ".json")
-	DirAccess.remove_absolute(abs_path)
 	load_game_data()
 	return true
+
+
+func get_overlay_path(graph_id: String) -> String:
+	return Storage.display(EDIT_DIR + "/" + graph_id + ".json")
+
+
 
 func get_chapter_ids() -> Array:
 	return chapters.keys()

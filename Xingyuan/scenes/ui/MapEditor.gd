@@ -209,18 +209,14 @@ func current_boxes() -> Array:
 
 
 func _edit_path(map_id: String) -> String:
-	return "user://map_edits/" + map_id + ".json"
+	return Storage.path("map_edits/" + map_id + ".json")
 
 
 func load_edits(map_id: String) -> bool:
-	var path: String = _edit_path(map_id)
-	if not FileAccess.file_exists(path):
+	var rel := "map_edits/" + map_id + ".json"
+	if not Storage.exists(rel):
 		return false
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return false
-	var parsed: Variant = JSON.parse_string(f.get_as_text())
-	f.close()
+	var parsed: Variant = JSON.parse_string(Storage.read_text(rel))
 	if not (parsed is Dictionary):
 		return false
 	_add_triggers = _arr(parsed.get("add_triggers", []))
@@ -231,10 +227,10 @@ func load_edits(map_id: String) -> bool:
 	return true
 
 
+
 func save_edits() -> bool:
 	if _map_id == "":
 		return false
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://map_edits"))
 	var payload := {
 		"map_id": _map_id,
 		"version": 2,
@@ -243,14 +239,12 @@ func save_edits() -> bool:
 		"del_triggers": _del_triggers,
 		"del_boxes": _del_boxes,
 	}
-	var f := FileAccess.open(_edit_path(_map_id), FileAccess.WRITE)
-	if f == null:
+	if not Storage.write_text("map_edits/" + _map_id + ".json", JSON.stringify(payload, "\t")):
 		return false
-	f.store_string(JSON.stringify(payload, "\t"))
-	f.close()
 	apply_to_map()
 	saved.emit(_map_id)
 	return true
+
 
 
 func export_full_map() -> String:
@@ -260,16 +254,11 @@ func export_full_map() -> String:
 	var doc := MapManager.current_map.duplicate(true)
 	doc["triggers"] = current_triggers()
 	doc["collision_boxes"] = current_boxes()
-	var dir := DirAccess.open("user://")
-	if dir != null and not dir.dir_exists("map_exports"):
-		dir.make_dir("map_exports")
-	var path: String = "user://map_exports/" + _map_id + ".json"
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
+	var rel := "map_exports/" + _map_id + ".json"
+	if not Storage.write_text(rel, JSON.stringify(doc, "\t")):
 		return ""
-	f.store_string(JSON.stringify(doc, "\t"))
-	f.close()
-	return path
+	return Storage.path(rel)
+
 
 
 func apply_to_map() -> void:

@@ -1,7 +1,9 @@
 extends Node
-## 存档：GameState + TimeManager + EventManager + StatusEffectManager 序列化到 user://save.json。
+## 存档：GameState + TimeManager + EventManager + StatusEffectManager 序列化为 save.json。
+## 落盘路径由 autoload/Storage 决定：默认 user://，当本机禁写 AppData 时自动回落 res://user_data。
 
-const SAVE_PATH := "user://save.json"
+const SAVE_REL := "save.json"
+
 
 func save_game() -> bool:
 	var payload := {
@@ -12,25 +14,18 @@ func save_game() -> bool:
 		"events": EventManager.to_dict(),
 		"status_effects": StatusEffectManager.to_dict()
 	}
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if file == null:
-		push_error("SaveManager: 无法写入存档 %s (%s)" % [SAVE_PATH, error_string(FileAccess.get_open_error())])
+	if not Storage.write_text(SAVE_REL, JSON.stringify(payload, "\t")):
+		push_error("SaveManager: 无法写入存档 " + Storage.path(SAVE_REL))
 		return false
-	file.store_string(JSON.stringify(payload, "\t"))
-	file.close()
-	print("[SaveManager] 已保存 ", SAVE_PATH)
+	print("[SaveManager] 已保存 ", Storage.display(SAVE_REL))
 	return true
 
+
 func load_game() -> bool:
-	if not FileAccess.file_exists(SAVE_PATH):
-		push_warning("SaveManager: 存档不存在 " + SAVE_PATH)
+	if not Storage.exists(SAVE_REL):
+		push_warning("SaveManager: 存档不存在 " + Storage.display(SAVE_REL))
 		return false
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if file == null:
-		push_error("SaveManager: 无法读取存档 " + SAVE_PATH)
-		return false
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	file.close()
+	var parsed: Variant = JSON.parse_string(Storage.read_text(SAVE_REL))
 	if not (parsed is Dictionary):
 		push_error("SaveManager: 存档解析失败")
 		return false
@@ -38,11 +33,17 @@ func load_game() -> bool:
 	TimeManager.from_dict(_dget(parsed, "time", {}))
 	EventManager.from_dict(_dget(parsed, "events", {}))
 	StatusEffectManager.from_dict(_dget(parsed, "status_effects", {}))
-	print("[SaveManager] 已读取 ", SAVE_PATH)
+	print("[SaveManager] 已读取 ", Storage.display(SAVE_REL))
 	return true
 
+
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	return Storage.exists(SAVE_REL)
+
+
+func delete_save() -> bool:
+	return Storage.remove(SAVE_REL)
+
 
 func _dget(dict: Variant, key: Variant, fallback: Variant = null) -> Variant:
 	if dict is Dictionary and dict.has(key):

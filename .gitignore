@@ -66,3 +66,11 @@ tools/PortableGit-*.exe
 tools/*.zip
 tools/*.7z
 tools/godot_part*.bin
+
+# Godot 存档回落目录（user:// 不可写时 Storage 会落到项目内）
+Xingyuan/user_data/
+Xingyuan/story_edits/
+Xingyuan/map_edits/
+Xingyuan/map_exports/
+Xingyuan/save.json
+.tmp_appdata/
