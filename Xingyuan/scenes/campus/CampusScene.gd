@@ -219,7 +219,7 @@ func _physics_process(delta: float) -> void:
 	_check_triggers()
 
 func _check_triggers() -> void:
-	var hits := MapManager.check_triggers(_player.global_position)
+	var hits := MapManager.check_triggers(_player.position)
 	for trigger in hits:
 		if not (trigger is Dictionary):
 			continue
@@ -238,7 +238,7 @@ func load_map(map_id: String) -> void:
 		_map_editor.bind_map(map_id)
 
 func _on_map_loaded(_map_id: String, _map_data: Dictionary) -> void:
-	_player.global_position = MapManager.get_spawn()
+	_player.position = MapManager.get_spawn()
 	_cam_init = false
 	_keep_player_in_view()
 	_room_label.text = GameState.ui_text("current_area") + str(MapManager._dget(MapManager.current_map, "name", _map_id))
@@ -322,7 +322,9 @@ func _keep_player_in_view() -> void:
 	_player.position.x = clampf(_player.position.x, 20.0, maxf(20.0, world_size.x - 20.0))
 	_player.position.y = clampf(_player.position.y, 60.0, maxf(60.0, world_size.y - 20.0))
 	var view := get_viewport_rect().size
-	var cam_target := _player.global_position - view * 0.5
+	# 必须用 _player.position（_world 局部坐标）；用 global_position 会把相机偏移
+	# 再算进来一次，形成自反馈漂移，相机跑到边界后玩家就走出画面。
+	var cam_target := _player.position - view * 0.5
 	cam_target.x = clampf(cam_target.x, 0.0, maxf(0.0, world_size.x - view.x))
 	cam_target.y = clampf(cam_target.y, 0.0, maxf(0.0, world_size.y - view.y))
 	if not _cam_init:
@@ -443,7 +445,7 @@ func _on_map_action(action_type: String, payload: Dictionary) -> void:
 			_call_deferred_queue("dialogue", {"id": id})
 		"minigame":
 			var ref := str(action.get("id", ""))
-			var id := ref.substr(10) if ref.begins_with("minigame:") else ref
+			var id := ref.substr(9) if ref.begins_with("minigame:") else ref
 			_hint_label.text = "小游戏：" + id + "（占位，待接入）"
 		"map":
 			var ref := str(action.get("id", ""))
@@ -454,7 +456,7 @@ func _on_map_action(action_type: String, payload: Dictionary) -> void:
 		"spawn", "spawn_at":
 			var value: Variant = action.get("value", null)
 			if value is Array and value.size() >= 2:
-				_player.global_position = Vector2(float(value[0]), float(value[1]))
+				_player.position = Vector2(float(value[0]), float(value[1]))
 		"trigger_active":
 			var tid := str(action.get("id", ""))
 			MapManager.set_trigger_active(tid, bool(action.get("value", true)))
@@ -485,7 +487,7 @@ func _handle_scene_request(scene_name: String, payload: Dictionary) -> void:
 		"spawn":
 			var value: Variant = payload.get("value", null)
 			if value is Array and value.size() >= 2:
-				_player.global_position = Vector2(float(value[0]), float(value[1]))
+				_player.position = Vector2(float(value[0]), float(value[1]))
 		_:
 			push_warning("CampusScene: 未知场景请求 " + scene_name)
 

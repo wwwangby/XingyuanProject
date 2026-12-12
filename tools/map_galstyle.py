@@ -50,6 +50,20 @@ for y in range(sh):
         px[x, y] = classify(*px[x, y])
 
 up = small.resize((w, h), Image.Resampling.BICUBIC)
+# 源图最底部 36px 是「493.91 / 494.5 / 492.3」这类测绘坐标标注带，
+# 裁切框(CROP)为了保住校园主体没能把整条带子切掉，直接拉伸又会整体变形。
+# 折中：把对应高度的最后一段用上方 8px 的「地面」纵向拉伸补齐，
+# 既抹掉数字，也不改变任何一处建筑/碰撞的相对位置。
+BAND = 84
+if BAND < th:
+    strip = up.crop((0, th - BAND - 8, w, th - BAND)).resize((w, BAND), Image.Resampling.BILINEAR)
+    # 纵向拉伸会把水池/树的边缘拉成竖条，模糊掉才像远处的草坪与远景
+    strip = strip.filter(ImageFilter.GaussianBlur(radius=9))
+    up.paste(strip, (0, th - BAND))
+    # 接缝处再柔化一次，避免出现一条硬边
+    seam = up.crop((0, th - BAND - 14, w, th - BAND + 14)).filter(ImageFilter.GaussianBlur(radius=6))
+    up.paste(seam, (0, th - BAND - 14))
+
 up = up.filter(ImageFilter.GaussianBlur(radius=min(2.0, max(0.45, factor*0.42))))
 up = Image.blend(up, Image.new("RGB", (w, h), (255,244,230)), 0.13)
 

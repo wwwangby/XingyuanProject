@@ -793,6 +793,13 @@ CampusScene._ready()
 
 ## 20. 更新记录
 
+- **2026-12-12（相机自反馈 + 底图下缘）**：
+  - **修「角色走到画面外」**：`CampusScene._keep_player_in_view()` 原来写 `_player.global_position - view * 0.5`。`_player` 是 `_world` 的子节点，`global_position = position + _world.position = position - _cam_pos`，于是相机偏移被算了两次，`_cam_pos` 每帧继续外推、撞到 `clampf` 边界后停住，玩家继续沿负方向走就离开可视区。改为 `_player.position` 后自反馈消失。
+  - **同批坐标系修正**：`MapManager.check_triggers(_player.position)`（触发器 rect 存的是地图坐标系）、`_player.position = MapManager.get_spawn()`、`spawn` / `spawn_at` 两个动作的赋值，共 5 处 `global_position` → `position`。
+  - **铁律**：「手写 `_world.position = -_cam_pos` 伪相机」下，相机、触发器、出生点、剧情 spawn 全部必须用**兄弟节点坐标系（局部 `position`）**，混用 `global_position` 一定自反馈。
+  - **底图下缘**：源图最底部 84px 是「493.91 / 494.5 / 492.3」测绘坐标标注带，`CROP=(134,116,1350,900)` 保不住整条，玩家走到南边界就看见数字与空白。`tools/map_galstyle.py` 增加 `BAND=84` 收尾处理：取上方 8px 条纹纵向拉伸 + 高斯 9 模糊盖住数字，再对 ±14px 接缝二次柔化，不留硬边、不动碰撞与建筑相对位置。
+  - **小游戏 id 截断**：`_on_map_action` 的 `minigame:` 分支写成 `ref.substr(10)`，而 `"minigame:"` 只有 9 字符，导致 HUD 显示「小游戏：attle」。改为 `substr(9)`。
+  - `--smoke` 复跑 `PASS`。
 - **2026-12-12（gal 视觉化 + 启动器）**：
   - **底图**：`tools/map_galstyle.py` 重写，加 `CROP` 裁掉测绘坐标数字，改「BICUBIC 放大 + 高斯 + 暖光 + 暗角」的柔光链，产出 `campus_gal.png`（2400×1600）。`project.godot` 全项目纹理过滤改 Linear。
   - **玩家**：`tools/make_player_sprite.py` 新建，输出 42×58 描边立牌 `player_top.png`，替换原来的 `player.jpg` + 26×46 色块双绘制；碰撞体仍 26×46，位置下移 3px 对齐脚底。
