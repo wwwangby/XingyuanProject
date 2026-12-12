@@ -581,12 +581,62 @@ EventManager.event_fired ──────────► CampusScene._on_event
 
 **原则**：工具层只调公开接口（`GameState` / `TimeManager` / `StatusEffectManager` / `StoryManager` / `MapManager`），**不在工具里复制规则**。加规则只改单例。
 
-### 13.2 F8 地图编辑器 `scenes/ui/MapEditor.gd`
+### 13.2 F8 地图编辑器 `scenes/ui/MapEditor.gd`（781 行）
 
-- `F8` 显隐；`1` 触发器模式 / `2` 碰撞箱模式
-- 左键拖拽画矩形，右键点选删除
-- **差分保存**到 `user://map_edits/<map_id>.json`（`add_triggers` / `add_boxes` / `del_triggers` / `del_boxes`），**绝不改动 `res://` 原始地图**——保留原文件的硬要求
-- `export_full_map()` 可导出合并后的完整地图 JSON
+**一句话**：在游戏里直接框选地图区域，当场决定它是**碰撞箱**还是**触发器**，改完立刻能走。
+
+#### 操作表
+
+| 输入 | 作用 |
+|---|---|
+| `F8` | 显示 / 隐藏编辑器（退出时自动把改动写回运行时地图） |
+| `1` | 画笔 = 触发器（青色框） |
+| `2` | 画笔 = 碰撞箱（橙色框） |
+| 左键拖拽空白处 | 拉出一个**新矩形**，松手即按当前画笔类型落库 |
+| 左键点中已有框 | **选中**；按住拖动 = 整体平移（松手 `apply_to_map()` 生效） |
+| 右键点中 | 删除该框 |
+| `T` | **改判类型**：选中的触发器 ↔ 碰撞箱，矩形位置尺寸不变 |
+| `E` | 打开属性面板（见下） |
+| `D` | 复制选中框（偏移 `COPY_OFFSET = 16` 像素） |
+| `Del` / `Backspace` | 删除选中框 |
+| `Esc` | 有属性窗先关窗，否则取消选中 |
+
+**属性面板**（`E`）：类型下拉（`trigger` / `collision`）、标签、`active`、`repeat`、`actions`（JSON 文本，逐行一个 `"map:xxx"` / `"chapter:xxx"` / `"stat:hp:add:10"` …）、触发器 ID 只读展示、`x / y / w / h` 四个数值框可直接输入精确坐标；底部三个按钮「删除 / 复制 / 应用」。
+
+#### 为什么「拖一下就成两类」
+
+同一个矩形对象只是挂了 `kind` 字段，落库时分别进 `add_triggers` 或 `add_boxes`。`convert_selected_to(target_kind)` 的做法是「先从原集合移除、再以新类型重建」，所以**不会出现同一块区域既是墙又是触发点**的脏数据。这条对玩法很关键：一堵墙改成门前触发器，玩家走过去的瞬间就不会被卡住。
+
+#### 三类矩形（编辑器内部模型）
+
+| 集合 | 含义 | 存法 |
+|---|---|---|
+| `_base_triggers` / `_base_boxes` | `bind_map()` 时对**运行时地图**拍下的快照 | 内存副本，`duplicate(true)` |
+| `_add_triggers` / `_add_boxes` | 本轮新增的框 | 差分文件 |
+| `_del_triggers` / `_del_boxes` | 本轮删掉的原有框（按 id / 索引记录） | 差分文件 |
+
+> **踩过的坑（已在 2026-12-12 修）**：早期 `current_triggers()` 直接遍历 `MapManager.get_triggers()`，而 `apply_to_map()` 又把 `current_triggers()` 写回同一个字典，于是每建一个框计数就 +2（11 → 13）。改成遍历**基底快照**后恢复正常（11 → 12）。写编辑器类代码时，**"读运行时状态 + 写回运行时状态"必须中间隔一层快照**。
+
+#### 差分持久化
+
+- 路径：`user://map_edits/<map_id>.json`
+- 结构：`{"add_triggers": [...], "add_boxes": [...], "del_triggers": [...], "del_boxes": [...]}`
+- **绝不改动 `res://data/game/maps/*.json`** —— 这是「保留原有文件夹」的硬要求，编辑器只做叠加层
+- `export_full_map()` 导出基底 + 差分合并后的完整地图，供人工审阅或转正
+
+#### 程序化 API（给自检和工具用）
+
+```gdscript
+create_rect(r: Rect2, as_trigger: bool) -> Dictionary   # 建矩形并选中，返回 get_selection()
+convert_selected_to(target_kind: String) -> bool        # "trigger" / "box"
+select_trigger(id: String) -> bool
+select_box(idx: int) -> bool
+resize_selected(r: Rect2) -> bool
+get_selection() -> Dictionary                            # {kind, id/index, rect, label, actions}
+selection_hint() -> String                               # HUD 提示文案
+```
+
+信号：`changed()`、`saved(map_id)`、`rects_changed()`、`selection_changed(info: Dictionary)`。`CampusScene` 接 `selection_changed` 在 HUD 上实时提示「已选：触发器 xxx（Rect）· T 改判类型」。
 
 ### 13.3 链路自检 `run_smoke_test()`
 
@@ -613,6 +663,110 @@ EventManager.event_fired ──────────► CampusScene._on_event
 `minigame_smoke.gd` 里的 `_cheat()` 是**故意留的作弊钩子**：`chase` 直接把玩家瞬移到鸽子身上、`memory` 把输入相位填成正确答案、`quiz` 直接点正确选项、`battle` 每帧强制劈砍、`bird` 在低位强制拍翅。目的是把 7 条结算路径都跑一遍（不依赖人肉操作），而不是验证手感。
 
 两层都打印 `RESULT: PASS` / `FAIL`，失败退出码 1，可直接进 CI。
+
+### 13.5 F7 剧情节点编辑器 `scenes/ui/StoryEditor.gd`（643 行）
+
+**一句话**：不碰 JSON，在游戏里现编章节剧情、台词、选项和分支效果，存完立刻能跑。
+
+#### 布局
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ 剧情节点编辑器      [新建图…] [保存(F7 关)]  · 状态行          │
+├────────────┬──────────────┬──────────────────────────────────┤
+│ 图列表      │ 节点列表      │ 节点编辑区                        │
+│ 章节 /      │ n1 开场      │ 说话人[____] 立绘[____] 背景[____] │
+│ 对话图      │ n2 问候      │ 台词： [多行文本框]                │
+│ （ItemList）│ （ItemList） │ 下一节点 [下拉]                    │
+│            │ [+ 新节点]    │ 进入时执行 effects：[多行]         │
+│            │ [- 删除节点]  │ 选项列表：[+ 加选项] [- 删除]      │
+│            │ [设为起始]    │   ├ 文本[____] 跳到[下拉] 效果[__] │
+│            │              │ [应用修改] [保存] [试玩] [写回 res://] │
+└────────────┴──────────────┴──────────────────────────────────┘
+```
+
+#### 能编辑的字段
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `speaker` | LineEdit | 说话人显示名，空 = 旁白 |
+| `portrait` | LineEdit | 立绘 FileID（`sprite/xingqi.png` 或纯文件名，缺失回退占位） |
+| `background` | LineEdit | 背景 FileID（`bg/classroom.png`） |
+| `text` | TextEdit | 正文，多行，`\n` 允许 |
+| `next` | OptionButton | 下一节点 id，选项来自当前图内全部节点 + `（结束）` |
+| `on_enter` | TextEdit | 进入本节点时执行的效果，一行一条 |
+| `options[]` | 动态行 | 每行：`text` / `next` / `effects`；支持增删单行 |
+| `start` | 按钮 | 「设为起始」把当前节点写入 `doc["start"]` |
+
+#### effects 语法（与 `StoryManager._apply_effects` 完全一致）
+
+```
+add_affection:xingqi:20
+add_trust:xingqi:10
+add_stat:hp:-15
+add_iq:academic:0.5
+add_status:tired
+remove_status:tired
+add_item:bread:1
+set_flag:met_xingqi:true
+flag:chapter_one_done
+```
+
+一行一条，`StoryManager` 侧已全部实现，编辑器只是写文本，**不在编辑器里复制规则**。
+
+#### 保存 = 覆盖层，不是改源文件
+
+- `保存` → 写 `user://story_edits/<graph_id>.json`，内容 `{"kind": "chapter|dialogue", "id": "<graph_id>", "doc": {…}}`
+- 写完立刻 `StoryManager.load_game_data()`；`_apply_story_overlays()` 会把目录下所有覆盖层**贴回内存**，同名覆盖内建数据
+- 于是 `F9 → 剧情直达` 点下去跑的就是你刚编的版本，**不用重启、不用改 `res://`**
+- `写回 res://` 是显式的「转正」动作：把 `_doc` 覆写进 `data/game/chapters/*.json` 或 `data/game/dialogues/*.json`。默认不用它，因为它会动原始数据文件
+- `丢弃当前图的覆盖层`（F9 面板）：删掉对应 `user://story_edits/*.json` 并重载，回到内建剧情
+
+#### StoryManager 侧新增接口
+
+```gdscript
+const EDIT_DIR := "user://story_edits"
+var overlays: Dictionary = {}          # graph_id -> "chapter" | "dialogue"
+
+func _apply_story_overlays() -> void   # load_game_data() 末尾自动调用
+func has_overlay(graph_id: String) -> bool
+func get_overlay_count() -> int
+func drop_overlay(graph_id: String) -> bool
+```
+
+#### 快捷键与入口
+
+- `F7` 显隐（`StoryEditor._unhandled_input` 内处理，`layer = 19` 压在 HUD 之上）
+- F9 面板 → 「剧情编辑器 / Story Editor」→ 「编辑剧情节点（F7）」
+- F9 面板 → 「丢弃当前图的覆盖层」
+
+### 13.6 编辑器链路自检 `--editor-smoke`
+
+两个编辑器都是「拖一下就改数据」的类型，光编译通过不算数，所以补了一条端到端断言：
+
+```powershell
+$env:APPDATA = "C:\Files\XingyuanProject\.tmp_appdata"   # 关键，见下方说明
+& "..\tools\Godot4.7.2\Godot_v4.7.2-stable_win64_console.exe" --headless `
+  --path "C:\Files\XingyuanProject\Xingyuan" --editor-smoke
+```
+
+它跑两段：
+
+1. **地图段**：`create_rect(Rect2, true)` 建矩形 → `convert_selected_to("box")` 改判 → `select_box(0)` 选中 → `save_edits()` 落盘 → 清空后重新加载验证
+2. **剧情段**：伪造 `smoke_story` 章节写 `_save_payload()` → `StoryManager.load_game_data()` → 断言 `has_overlay("smoke_story")` 且 `chapters.has("smoke_story")` → `drop_overlay()` → 断言已移除
+
+PASS 输出：
+
+```
+[EDITOR] chain: map rect -> convert -> save -> story node -> overlay
+[EDITOR] rect_ok=true convert_ok=true select_ok=true new_id=edit_trigger_726138
+[EDITOR] map_save_ok=true path=user://map_edits/campus_main.json
+[EDITOR] story_save_ok=true overlay_applied=true
+[EDITOR] overlay_dropped=true
+[EDITOR] RESULT: PASS
+```
+
+> **`$env:APPDATA` 必须改指**：无头模式下若 `APPDATA` 指向真实用户目录，沙箱会让 `FileAccess.open("user://…", WRITE)` 返回 `ERR_CANT_OPEN(12)`，连 `C:/Windows/Temp` 也写不进去（`res://` 反而 err=0）。指到项目内目录后 `user_data_dir` 变成 `<项目>/.tmp_appdata/Godot/app_userdata/星缘`，一切正常。跑完记得删 `.tmp_appdata`。
 
 ---
 
@@ -869,6 +1023,16 @@ CampusScene._ready()
 
 ## 20. 更新记录
 
+- **2026-12-12（可视化编辑器：拖拽建框 + 剧情节点编辑）**：
+  - **新增 `scenes/ui/StoryEditor.gd`（643 行）**：F7 打开剧情节点编辑器。左侧列章节/对话图（读 `StoryManager.registry`），中间列节点，右侧编辑 `speaker / portrait / background / text / next / on_enter / options[]`；支持新建图、加删节点、设为起始、增删选项行、effects 文本直写、试玩、保存、写回。
+  - **覆盖层机制**：`StoryManager` 加 `EDIT_DIR = "user://story_edits"`、`overlays` 字典、`_apply_story_overlays()`（`load_game_data()` 末尾自动调用）、`has_overlay()` / `get_overlay_count()` / `drop_overlay()`。保存写 `user://story_edits/<graph_id>.json`，**不动 `res://`**，热重载后立即生效。
+  - **MapEditor 升级**：`1/2` 切画笔类型 → 左键拖拽即按当前类型建矩形；点选已有框可**整体拖动平移**；`T` 一键把选中矩形在触发器/碰撞箱间改判（先移除再以新类型重建，不会两边都挂）；`E` 属性面板可改 label/active/repeat/actions/精确 x-y-w-h；`D` 复制；`Del` 删除；`Esc` 取消选中。
+  - **修计数翻倍 bug**：`current_triggers()` / `current_boxes()` 原来直接遍历 `MapManager` 的活数据，而 `apply_to_map()` 又写回同一份，导致每建一个框 +2（11→13）。改为 `bind_map()` 时对运行时地图拍 `_base_triggers` / `_base_boxes` 快照，遍历快照后恢复（11→12）。
+  - **新增程序化 API**：`create_rect()` / `convert_selected_to()` / `select_trigger()` / `select_box()` / `resize_selected()` / `get_selection()`，都是给自检和外部工具调用的稳定入口。
+  - **HUD 反馈**：`CampusScene` 接 `MapEditor.selection_changed` 信号，左上角金色小字实时显示「已选：触发器 xxx · T 改判类型」；编辑器顶部提示条补全全部按键。
+  - **新增 `--editor-smoke` 自检**：地图段（建矩形→改判→选中→存盘→重载）+ 剧情段（写覆盖层→重载→断言生效→丢弃→断言移除），PASS 输出见 §13.6。
+  - **踩坑记录**：Godot 4 的 GDScript **不支持多行字典字面量**（`var d := {"a": {...}, "b": {...}}` 跨行会 parse error），必须拆成分步赋值；`:=` 推断不出动态调用返回值类型，需显式标注；无头自检必须先 `$env:APPDATA = "<项目>/.tmp_appdata"`，否则 `user://` 写入 `ERR_CANT_OPEN(12)`。
+  - `--smoke` 与 `--editor-smoke` 双 PASS。
 - **2026-12-12（相机自反馈 + 底图下缘）**：
   - **修「角色走到画面外」**：`CampusScene._keep_player_in_view()` 原来写 `_player.global_position - view * 0.5`。`_player` 是 `_world` 的子节点，`global_position = position + _world.position = position - _cam_pos`，于是相机偏移被算了两次，`_cam_pos` 每帧继续外推、撞到 `clampf` 边界后停住，玩家继续沿负方向走就离开可视区。改为 `_player.position` 后自反馈消失。
   - **同批坐标系修正**：`MapManager.check_triggers(_player.position)`（触发器 rect 存的是地图坐标系）、`_player.position = MapManager.get_spawn()`、`spawn` / `spawn_at` 两个动作的赋值，共 5 处 `global_position` → `position`。

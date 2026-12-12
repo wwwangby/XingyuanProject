@@ -10,11 +10,13 @@ signal action_scene_requested(scene_name: String, payload: Dictionary)
 signal data_reloaded()
 
 const GAME_ROOT := "res://data/game"
+const EDIT_DIR := "user://story_edits"
 
 var registry: Dictionary = {}
 var chapters: Dictionary = {}
 var game_dialogues: Dictionary = {}
 var map_config: Dictionary = {}
+var overlays: Dictionary = {}   # graph_id -> kind（被覆盖层改过的图）
 
 var current_id: String = ""
 var current_graph: Dictionary = {}
@@ -48,7 +50,51 @@ func load_game_data() -> void:
 			if doc.is_empty():
 				continue
 			game_dialogues[file_name.substr(0, file_name.length() - 5)] = doc
+	_apply_story_overlays()
 	data_reloaded.emit()
+
+func _apply_story_overlays() -> void:
+	overlays = {}
+	var dir := DirAccess.open(EDIT_DIR)
+	if dir == null:
+		return
+	for file_name in dir.get_files():
+		if not file_name.ends_with(".json"):
+			continue
+		var file := FileAccess.open(EDIT_DIR + "/" + file_name, FileAccess.READ)
+		if file == null:
+			continue
+		var parsed: Variant = JSON.parse_string(file.get_as_text())
+		file.close()
+		if not (parsed is Dictionary):
+			continue
+		var kind := str(parsed.get("kind", "chapter"))
+		var gid := str(parsed.get("id", file_name.substr(0, file_name.length() - 5)))
+		var doc: Variant = parsed.get("doc", null)
+		if not (doc is Dictionary) or (doc as Dictionary).is_empty():
+			continue
+		if kind == "dialogue":
+			game_dialogues[gid] = doc
+		else:
+			chapters[gid] = doc
+		overlays[gid] = kind
+	if overlays.size() > 0:
+		print("[StoryManager] 已套用 %d 个剧情覆盖层" % overlays.size())
+
+func has_overlay(graph_id: String) -> bool:
+	return overlays.has(graph_id)
+
+func get_overlay_count() -> int:
+	return overlays.size()
+
+func drop_overlay(graph_id: String) -> bool:
+	var path := EDIT_DIR + "/" + graph_id + ".json"
+	if not FileAccess.file_exists(path):
+		return false
+	var abs_path := ProjectSettings.globalize_path(EDIT_DIR + "/" + graph_id + ".json")
+	DirAccess.remove_absolute(abs_path)
+	load_game_data()
+	return true
 
 func get_chapter_ids() -> Array:
 	return chapters.keys()

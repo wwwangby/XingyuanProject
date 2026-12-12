@@ -11,6 +11,8 @@ signal request_editor_toggle()
 signal request_pixel_rebuild()
 signal request_pixel_export()
 signal request_minigame(minigame_id)
+signal request_story_editor()
+signal request_story_overlay_drop()
 
 const REFRESH_INTERVAL := 0.25
 
@@ -110,6 +112,10 @@ func _ready() -> void:
 	_add_button(actions, "重建像素地图", "pixel_rebuild", null)
 	_add_button(actions, "导出像素地图 PNG", "pixel_export", null)
 
+	_add_section(actions, "剧情编辑器 / Story Editor")
+	_add_button(actions, "编辑剧情节点（F7）", "story_editor", null)
+	_add_button(actions, "丢弃当前图的覆盖层", "overlay_drop", null)
+
 	_refresh()
 	visible = OS.is_debug_build() and _visible_in_debug
 
@@ -186,6 +192,10 @@ func _on_action(action: String, arg: Variant) -> void:
 			request_pixel_rebuild.emit()
 		"pixel_export":
 			request_pixel_export.emit()
+		"story_editor":
+			request_story_editor.emit()
+		"overlay_drop":
+			request_story_overlay_drop.emit()
 		"reload_data":
 			StoryManager.load_game_data()
 			MapManager.load_maps()

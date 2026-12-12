@@ -5,6 +5,7 @@ const StatusBookScript := preload("res://scenes/ui/StatusBook.gd")
 const DialogueBoxScript := preload("res://scenes/ui/DialogueBox.gd")
 const DebugPanelScript := preload("res://scenes/ui/DebugPanel.gd")
 const MapEditorScript := preload("res://scenes/ui/MapEditor.gd")
+const StoryEditorScript := preload("res://scenes/ui/StoryEditor.gd")
 const MinigameLayerScript := preload("res://scenes/minigame/MinigameLayer.gd")
 
 const PLAYER_SPEED := 250.0
@@ -43,6 +44,8 @@ var _editor_hint: Label
 var _story_hint_label: Label
 var _minigame: CanvasLayer = null
 var _minigame_active := false
+var _story_editor: CanvasLayer
+var _sel_hint: Label
 
 func _ready() -> void:
 	_build_world()
@@ -68,6 +71,8 @@ func _ready() -> void:
 		_call_deferred_queue("chapter", {"id": "prologue"})
 	if "--smoke" in OS.get_cmdline_args():
 		call_deferred("run_smoke_test")
+	if "--editor-smoke" in OS.get_cmdline_args():
+		call_deferred("run_editor_smoke_test")
 
 func _build_world() -> void:
 	_view = get_viewport_rect().size
@@ -177,10 +182,19 @@ func _build_hud() -> void:
 	debug_panel.request_pixel_rebuild.connect(_on_request_pixel_rebuild)
 	debug_panel.request_pixel_export.connect(_on_request_pixel_export)
 	debug_panel.request_minigame.connect(start_minigame)
+	debug_panel.request_story_editor.connect(_on_request_story_editor)
+	debug_panel.request_story_overlay_drop.connect(_on_request_overlay_drop)
 	add_child(debug_panel)
+
+	_story_editor = StoryEditorScript.new()
+	_story_editor.name = "StoryEditor"
+	_story_editor.request_play.connect(_on_story_editor_play)
+	_story_editor.saved.connect(_on_story_editor_saved)
+	add_child(_story_editor)
 
 	_map_editor = MapEditorScript.new()
 	_map_editor.name = "MapEditor"
+	_map_editor.selection_changed.connect(_on_editor_selection)
 	_world.add_child(_map_editor)
 	_editor_hint = Label.new()
 	_editor_hint.position = Vector2(24, 178)
@@ -188,6 +202,12 @@ func _build_hud() -> void:
 	_style_hud_label(_editor_hint, 16)
 	_editor_hint.add_theme_color_override("font_color", Color(0.55, 0.95, 1.0, 1.0))
 	hud.add_child(_editor_hint)
+	_sel_hint = Label.new()
+	_sel_hint.position = Vector2(24, 206)
+	_sel_hint.visible = false
+	_style_hud_label(_sel_hint, 15)
+	_sel_hint.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45, 1.0))
+	hud.add_child(_sel_hint)
 
 func _physics_process(delta: float) -> void:
 	if DialogueManager.is_playing() or StoryManager.current_node_id != "":
@@ -508,7 +528,8 @@ func _on_request_editor_toggle() -> void:
 		return
 	_map_editor.set_active(not _map_editor.is_active())
 	_editor_hint.visible = _map_editor.is_active()
-	_editor_hint.text = "地图编辑中（" + _map_editor.get_mode_name() + "）· 1/2 切换 · 左键拖拽画框 · 右键删除 · F8 退出"
+	_editor_hint.text = "地图编辑中（" + _map_editor.get_mode_name() + "）· 1/2 画笔 · 左键拖拽新建 / 点选拖动已有 · T 改判类型 · E 属性 · D 复制 · Del 删除 · F8 退出"
+	_sel_hint.visible = _map_editor.is_active()
 	_hint_label.text = _editor_hint.text
 
 
@@ -550,6 +571,53 @@ func _on_request_pixel_export() -> void:
 	var path: String = _map_editor.export_full_map()
 	_hint_label.text = "地图导出：" + (path if path != "" else "失败")
 
+
+func _on_editor_selection(info: Dictionary) -> void:
+	if not _map_editor.is_active():
+		_sel_hint.visible = false
+		return
+	_sel_hint.visible = true
+	if info.is_empty():
+		_sel_hint.text = "未选中 · 拖拽新建矩形"
+		return
+	var kind := "触发器" if str(info.get("kind", "")) == "trigger" else "碰撞箱"
+	var r: Variant = info.get("rect", Rect2())
+	var rid := str(info.get("id", ""))
+	if rid == "":
+		rid = "#" + str(info.get("index", 0))
+	_sel_hint.text = "已选 " + kind + " " + rid + " · %d,%d %dx%d · T 改判 · E 属性 · D 复制 · Del 删除" % [int(r.position.x), int(r.position.y), int(r.size.x), int(r.size.y)]
+
+func _on_request_story_editor() -> void:
+	if _story_editor == null:
+		return
+	var opening: bool = not _story_editor.is_active()
+	_story_editor.set_active(opening)
+	if opening and _map_editor != null and _map_editor.is_active():
+		_map_editor.set_active(false)
+		_editor_hint.visible = false
+		_sel_hint.visible = false
+	_hint_label.text = "剧情编辑器已打开（F7 关闭）" if opening else "剧情编辑器已关闭"
+
+func _on_request_overlay_drop() -> void:
+	var gid: String = _story_editor.get_current_graph_id() if _story_editor != null else ""
+	if gid == "":
+		_hint_label.text = "先在剧情编辑器里选一个图"
+		return
+	if StoryManager.drop_overlay(gid):
+		_hint_label.text = "已丢弃覆盖层：" + gid + "（回到 res:// 原稿）"
+	else:
+		_hint_label.text = "该图没有覆盖层：" + gid
+
+func _on_story_editor_play(graph_id: String, kind: String) -> void:
+	if kind == "dialogue":
+		if StoryManager.play_graph(graph_id):
+			_story_editor.set_active(false)
+	else:
+		if StoryManager.play_chapter(graph_id):
+			_story_editor.set_active(false)
+
+func _on_story_editor_saved(graph_id: String, kind: String) -> void:
+	_hint_label.text = "剧情已保存：" + graph_id + "（" + kind + "，user://story_edits）"
 
 func start_minigame(minigame_id: String) -> void:
 	if minigame_id == "":
@@ -602,6 +670,50 @@ func _on_minigame_finished(minigame_id: String, win: bool, score: int, detail: D
 func _on_minigame_closed() -> void:
 	_minigame = null
 	_minigame_active = false
+
+
+func run_editor_smoke_test() -> void:
+	print("[EDITOR] chain: map rect -> convert -> save -> story node -> overlay")
+	var ok_rect := false
+	var ok_conv := false
+	var ok_sel := false
+	var ok_map_save := false
+	if _map_editor != null:
+		var before: int = _map_editor.current_triggers().size()
+		var sel: Dictionary = _map_editor.create_rect(Rect2(Vector2(120, 140), Vector2(96, 64)), true)
+		ok_rect = _map_editor.current_triggers().size() == before + 1 and not sel.is_empty()
+		var new_id := str(sel.get("id", ""))
+		ok_conv = _map_editor.convert_selected_to("box")
+		var box_count: int = _map_editor.current_boxes().size()
+		ok_sel = _map_editor.select_box(box_count - 1)
+		print("[EDITOR] rect_ok=", ok_rect, " convert_ok=", ok_conv, " select_ok=", ok_sel, " new_id=", new_id)
+		ok_map_save = _map_editor.save_edits()
+		print("[EDITOR] map_save_ok=", ok_map_save, " path=", _map_editor._edit_path(current_map_id))
+		_map_editor.clear_edits()
+		_map_editor.apply_to_map()
+	var ok_story := false
+	var ok_overlay := false
+	if _story_editor != null:
+		var gid := "smoke_story"
+		_story_editor._kind = "chapter"
+		_story_editor._graph_id = gid
+		var opt_a := {"text": "选项A", "next": ""}
+		var opt_b := {"text": "选项B", "next": "n1"}
+		var node_2 := {"speaker": "星琪", "text": "自检第二句", "next": null, "options": [opt_a, opt_b]}
+		var node_1 := {"speaker": "旁白", "text": "自检第一句", "next": "n2"}
+		var nodes: Dictionary = {"n1": node_1, "n2": node_2}
+		_story_editor._doc = {"id": gid, "title": "自检", "start_node": "n1", "nodes": nodes}
+		ok_story = _story_editor._save_payload()
+		StoryManager.load_game_data()
+		ok_overlay = StoryManager.has_overlay(gid) and StoryManager.chapters.has(gid)
+		print("[EDITOR] story_save_ok=", ok_story, " overlay_applied=", ok_overlay)
+		StoryManager.drop_overlay(gid)
+		var stored := StoryManager.chapters.has(gid)
+		print("[EDITOR] overlay_dropped=", not stored)
+		ok_overlay = ok_overlay and not stored
+	var passed := ok_rect and ok_conv and ok_sel and ok_map_save and ok_story and ok_overlay
+	print("[EDITOR] RESULT: ", "PASS" if passed else "FAIL")
+	get_tree().quit(0 if passed else 1)
 
 
 func run_smoke_test() -> void:
