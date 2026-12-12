@@ -294,7 +294,7 @@ Xingyuan/
 │   ├── fonts/simkai.ttf         # 楷体，中文 UI 用
 │   └── images/                  # campus_pixel.png（像素校园底图）、YYDS.png、player.jpg…
 ├── autoload/                    # 全局单例（机制层，零剧情硬编码）
-│   ├── GameState.gd             # 唯一真相源：8 项数值 / 角色 / flag / 状态 / 背包 / 章节 / data 装载
+│   ├── GameState.gd             # 唯一真相源：10 项数值 / 角色 / flag / 状态 / 背包 / 章节 / data 装载
 │   ├── TimeManager.gd           # 双时钟 + 5 时段 + class/free 速率
 │   ├── DialogueManager.gd       # data/dialogues/*.json 的 lines/on_end 播报器
 │   ├── StatusEffectManager.gd   # 状态计时 + 时段结算 + 强制睡/点名
@@ -306,15 +306,21 @@ Xingyuan/
 │   ├── campus/CampusScene.tscn  # 主场景（run/main_scene）
 │   ├── campus/CampusScene.gd    # 20KB：建世界、玩家、相机、HUD、触发器、场景队列、smoke
 │   ├── modules/RouteModule.gd   # 线路基类
+│   ├── minigame/
+│   │   └── MinigameLayer.gd     # 1100+ 行：7 种小游戏（catch/dodge/bird/chase/memory/quiz/battle）
 │   └── ui/
 │       ├── DialogueBox.gd       # 台词/选项按钮/数字键 1-9/空格推进/立绘
 │       ├── DebugPanel.gd        # F9 前端开发工具面板
 │       ├── MapEditor.gd         # F8 触发器/碰撞箱编辑器（差分保存）
 │       └── StatusBook.gd        # B 状态书
+├── tools/
+│   ├── minigame_smoke.gd        # 玩法层自检（7 条结算路径，--script 直跑）
+│   └── integration_smoke.gd     # 接入层自检（挂载/结算/关闭/清空）
 └── data/
     ├── game/                    # Godot 版内容图
     │   ├── registry.json        # 4 地图 / 9 章节 / 7 小游戏 注册表
-    │   ├── maps/*.json          # 5 张地图
+    │   ├── maps/*.json          # 5 张地图（campus_main / main_building / main_building_2f /
+    │   │                        #           science_building / classroom_main）
     │   ├── chapters/*.json      # 9 个章节
     │   ├── dialogues/*.json     # 4 个节点图对话
     │   └── map_config.json      # PyGame 版旧地图兼容配置
@@ -327,6 +333,9 @@ Xingyuan/
 
 ```
 MapManager.map_loaded ─────────────► CampusScene._on_map_loaded      重建视觉
+DebugPanel.request_minigame ───────► CampusScene.start_minigame      挂载小游戏
+MinigameLayer.finished ────────────► CampusScene._on_minigame_finished 结算回写数值
+MinigameLayer.closed ──────────────► CampusScene._on_minigame_closed   清空引用
 MapManager.action_requested ───────► CampusScene._on_map_action      触发器动作
 StoryManager.action_scene_requested► CampusScene._on_story_action    章节要求切场景
 StoryManager.chapter_started ──────► CampusScene._on_story_chapter_started
@@ -348,7 +357,7 @@ EventManager.event_fired ──────────► CampusScene._on_event
 | `STAMINA_DRAIN` / `STAMINA_REGEN` | 8 / 12 | 体力消耗与回复 |
 | `IQ_ACADEMIC_CAP` | 5.0 | 学术段封顶（GameState） |
 
-玩家碰撞体 `RectangleShape2D(26, 46)`，贴图 `player.jpg` 缩放到 46px 高。
+玩家碰撞体 `RectangleShape2D(26, 46)`，贴图 `assets/images/player_top.png`（42×58 描边立牌）缩放到 46px 高，位置下移 3px 对齐脚底。
 
 ---
 
@@ -565,7 +574,8 @@ EventManager.event_fired ──────────► CampusScene._on_event
 - **场景**：进教室/操场；**形态**：normal/blood/night/digital 一键切
 - **时间**：下一时段、上课速率 0.45、自由速率 1.0、暂停/继续
 - **剧情直达**：`prologue`、`greeting_gate`、`librarian_talk`、`council_talk`、`researcher_talk`、`start_class_selfintroduce`；对话 `greeting`、`librarian`
-- **地图直达**：`campus_main`、`main_building`、`science_building`、`classroom_main`
+- **地图直达**：`campus_main`、`main_building`、`science_building`、`classroom_main`、`main_building_2f`
+- **小游戏直达**：`catch`/`dodge`/`bird`/`chase`/`memory`/`quiz`/`battle` 七个按钮，走 `request_minigame` 信号 → `CampusScene.start_minigame()`
 - **数据**：重载剧情/地图（热重载）、保存/读取存档、重置运行时、运行链路自检
 - **地图编辑**：F8 开关、保存编辑、读取编辑、重建像素地图、导出像素地图 PNG
 
@@ -585,6 +595,24 @@ EventManager.event_fired ──────────► CampusScene._on_event
 ```
 
 启动后自动走一遍：地图加载 → 章节推进 → 选项 → 状态施加 → 存档写入/读取，通过打印 `[SMOKE] RESULT: PASS`，失败退出码 1。
+
+### 13.4 小游戏双层自检（新增）
+
+小游戏是「交互型」逻辑，光看编译通过说明不了什么，所以做了两层：
+
+```powershell
+# 第一层：玩法层。逐个 start + 逐帧推进，模拟玩家操作直到结算
+& "..\tools\Godot4.7.2\Godot_v4.7.2-stable_win64_console.exe" --headless `
+  --path "C:\Files\XingyuanProject\Xingyuan" --script res://tools/minigame_smoke.gd
+
+# 第二层：接入层。加载主场景 → 调 start_minigame → 推进 → _close，验证挂载/关闭/清空
+& "..\tools\Godot4.7.2\Godot_v4.7.2-stable_win64_console.exe" --headless `
+  --path "C:\Files\XingyuanProject\Xingyuan" --script res://tools/integration_smoke.gd
+```
+
+`minigame_smoke.gd` 里的 `_cheat()` 是**故意留的作弊钩子**：`chase` 直接把玩家瞬移到鸽子身上、`memory` 把输入相位填成正确答案、`quiz` 直接点正确选项、`battle` 每帧强制劈砍、`bird` 在低位强制拍翅。目的是把 7 条结算路径都跑一遍（不依赖人肉操作），而不是验证手感。
+
+两层都打印 `RESULT: PASS` / `FAIL`，失败退出码 1，可直接进 CI。
 
 ---
 
@@ -619,7 +647,37 @@ EventManager.event_fired ──────────► CampusScene._on_event
 & ".\tools\Godot4.7.2\Godot_v4.7.2-stable_win64_console.exe" --headless --path "C:\Files\XingyuanProject\Xingyuan" --smoke
 ```
 
-> **关于「目前无法访问 SmartScreen」弹窗**：那个蓝色窗口是 Windows 的 SmartScreen 对 `.bat`（脚本文件类型，无数字签名）的联网校验提示，不是程序错误。本机到 `github.com` / MS 校验服务的连接被重置，所以它连不上只能让你手点。现在已用两种方式规避：① 新增 `.lnk` 快捷方式（首选，直接调 exe）；② `.bat` 改为纯 ASCII + GBK 编码 + `Start-Process` 拉起，不再走 ShellExecute。若还想彻底关掉，可在「Windows 安全中心 → 应用和浏览器控制 → 基于声誉的保护」里关闭「检查应用和文件」。
+### 关于「目前无法访问 SmartScreen」蓝屏弹窗（已解决）
+
+弹窗原文：
+
+> 目前无法访问 SmartScreen
+> 检查你的 Internet 连接。无法访问 Microsoft Defender SmartScreen，因此无法帮助你确定是否可以运行此应用。
+> 文件类型：@@FileType@@
+> 应用：启动星缘.bat
+
+**成因（三件事叠一起，没有一件是「病毒」）**：
+
+1. 双击 `.bat` 时走的是 `ShellExecute` 路径，Windows 会先问 SmartScreen「这个文件能不能跑」。
+2. 本机到 `github.com` / MS 校验服务的连接被重置（同 §2 的网络限制），SmartScreen **连不上服务器**，只能降级成「无法访问 → 你自己决定」。
+3. `文件类型：@@FileType@@` 是**系统里的 `.bat` 文件类型描述被改坏了**（注册表 `HKCR\batfile` 的默认值本该是「Windows 批处理文件」），Windows 只能把未解析的占位符原样打出来。所以它连自己是什么文件都说不清，更没法给判定。
+
+**现在怎么绕过去——用 `启动星缘.exe`，不要双击 `.bat`**：
+
+| 入口 | 是否会弹 SmartScreen | 说明 |
+|---|---|---|
+| `启动星缘.exe` / `启动星缘.lnk` / 桌面 `星缘.lnk` | **不弹** | 本机 `csc.exe` 编译的 .NET 窗口程序（66048 B），无 Zone.Identifier（不是下载来的，没有「来自 Internet」标记），内部直接 `Process.Start` 拉起 Godot。**首选** |
+| `启动星缘.bat` | 可能弹 | 保留仅作兼容/排错。文件类型关联坏掉时必然弹 |
+| 手动命令行 | 不弹 | 见下方命令 |
+
+已做的动作：`Get-Item -Stream Zone.Identifier` 复查 `启动星缘.bat` / `.exe` / `.lnk` / `启动星缘_调试.bat` 四个文件，**全部 `MOTW=False`**（无网络来源标记），并额外跑了一次 `Unblock-File` 兜底。
+
+**如果还想彻底闭嘴**（可选，非必须）：「Windows 安全中心 → 应用和浏览器控制 → 基于声誉的保护」，关掉「检查应用和文件」。或者在 `.bat` 上右键 → 属性 → 勾「解除锁定」。也可以修文件类型描述：
+
+```powershell
+# 恢复 .bat 的文件类型描述（需要管理员）
+Set-ItemProperty -Path "Registry::HKEY_CLASSES_ROOT\batfile" -Name "(default)" -Value "Windows 批处理文件"
+```
 
 ### 视觉管线（美术资源从哪来）
 
@@ -654,7 +712,8 @@ EventManager.event_fired ──────────► CampusScene._on_event
 | 地图编辑器 | `F8`（`1`/`2` 切模式） |
 | 对话推进 | `空格` / 回车 / 鼠标 |
 | 对话选项 | `1`–`9` 或点击 |
-| 数值面板 | `C`（需先被 `stats_enable` 解锁） |
+| 数值面板 | `C`（需先被 `stats_enable` 解锁；当前 `stats_enable` 仍是 no-op，见 §16.2） |
+| 小游戏内 | 方向键/`WASD` 移动、`空格` 跳跃或确认、`1`–`4` 选项、`ESC` 放弃 |
 
 ### 启动流程（当前实现）
 
@@ -663,7 +722,9 @@ CampusScene._ready()
   → 载入 registry，取第一张地图（campus_main）
   → 若第一个章节 id == "prologue"，延迟入队播放序章
   → 序章结束 next="map:campus_main" → 回校园
-  → 走进触发器 → 章节/小游戏/传送
+  → 走进触发器 → 章节 / 小游戏 / 传送
+  → 小游戏：CampusScene.start_minigame(id) → registry 校验 → 挂载 MinigameLayer
+           → 逐帧推进 → finished(win, score) → 回写数值 → closed → 清引用
 ```
 
 > 尚无开场动画与标题页（`图纸.md` 的"主程序"部分未实现），见 §15。
@@ -678,11 +739,11 @@ CampusScene._ready()
 2. **`start_class_selfintroduce` 写实**：现在只有一句占位"（新章节的第一句话。）"。原案素材充足（一班四人登场、自我介绍、星琪颤抖抬头），应扩成 10+ 节点含选项。
 3. **`prologue.json` 改用真实设定**：现在的"林学姐/搬行李"是通用模板，与原案（白鸽送信、废墟、保安、黄白黑校门）无关。应重写为原案序章，或降级为"入学前夜"短章。
 4. **补角色建档**：`星然`、`穆老师`（老牧师）、`小白`（鸽子）；`星然` 必须进 `characters.json` 才能走好感。
-5. **修 `stat: wisdom / charisma`**：改用 `stamina` / `reputation` / `influence`，或把 wisdom/charisma 正式加入 `PLAYER_DEFAULTS`。
+5. ~~**修 `stat: wisdom / charisma`**~~ ✅ 已做：正式纳入 `PLAYER_DEFAULTS`（初值 10）与 `STAT_BOUNDS`（0–9999），`stat_labels` 补「智力 / 魅力」。
 
 ### P1 · 系统接完
 
-6. **小游戏落地**：`registry.json` 已登记 7 个（catch/dodge/bird/chase/memory/quiz/battle）及参数，运行时遇到 `minigame` 只显示"占位"。需要 `MinigameScene` 统一壳 + 7 个实现，失败回上一地图。
+6. ~~**小游戏落地**~~ ✅ 已做：`scenes/minigame/MinigameLayer.gd` 一个统一壳 + 7 个玩法（catch/dodge/bird/chase/memory/quiz/battle），`CampusScene.start_minigame()` 挂载、结算回写数值、`closed` 清引用；双层自检 `PASS`。**剩余**：失败后回上一地图的「补一次机会」流程、小游戏专属 BGM/音效。
 7. **数值面板 UI**：`stats_enable` 目前是 no-op，`C` 键面板需实做（右上角、图标+数值、读 `ui_text.stat_labels`）。
 8. **战斗**：`skills.json` 有 `basic_strike` / `red_eye`，`battle` 小游戏有 `enemy_hp 2400`，两者要对接（星颖赤瞳 = 高亮弱点）。
 9. **物品/背包**：`items.json` 有数据，缺使用 UI 与 4 格背包（原案设定：两个衣兜+两个裤兜 = 4 格）。
@@ -693,7 +754,7 @@ CampusScene._ready()
 11. **第一章全流程**：按原案逐段落地 —— 校门志愿者 → 女寝（绅士分支）→ 游/企孙楼（权限不足）→ 食堂（+HP）→ 厕所（黄毛交易，触发后续战斗）→ 实验楼机房（密码）→ 东操（焊棒）→ 广告墙（分班）→ 一班自我介绍 → 宿舍星洲夜谈（CS/apk/社会现状）→ 白鸽啄晕 → 医务室（星颖背人）→ 星脑觉醒 → 数学课刷 IQ → 天台星琪（《星缘》认主/初吻/匕首）→ 教室密谈 → 二班巡礼（星芷/星月/星绝/星镜）→ 星然画晚霞 → 午休情报（无校长）→ 社团时间星芷门（好感 10 解锁）→ 鸽子家族 & 小白。
 12. **《星缘》读书系统**：每翻一页解锁一段文本/一张星空图；页码作为 flag；对应 `lore_notes.json` 的解锁。
 13. **星脑界面**：8 项数值 + 4 格背包 + 三维角色图 + "刀子图案"（未解）。
-14. **题库填充**：`questions.json` 三难度全空，quiz 小游戏无内容。
+14. **题库填充**：`questions.json` 三难度全空 —— quiz 目前用 `MinigameLayer.QUIZ_BANK` 内置 8 题兜底；把题写进 `questions.json` 后应改为优先读外部题库、内置题只当 fallback。
 
 ### P3 · 打磨
 
@@ -704,22 +765,35 @@ CampusScene._ready()
 
 ---
 
-## 16. 已知缺陷（写代码时别踩）
+## 16. 缺陷台账（写代码时别踩）
+
+### 16.1 本轮已修（2026-12-12 夜间批）
+
+| 位置 | 原问题 | 修法 |
+|---|---|---|
+| `data/game/dialogues/librarian.json` | 选项 `"next": "null"` 是**字符串**，选中后找不到节点，表现为「点了没反应」 | 批量归一为 JSON `null`（走 `_finish()` 正常收尾） |
+| `data/game/dialogues/greeting.json` | `senpai_2` 的 `"speaker": ""`、`"text": "我叫"` 断句 | 补说话人「志愿者」+ 补完整台词 |
+| `data/game/chapters/prologue.json` 等 7 个文件 | `stat: wisdom / charisma` 未定义，`add_stat` 警告后返回 0 | **正式纳入** `PLAYER_DEFAULTS`（初值 10）与 `STAT_BOUNDS`（0–9999），`ui_text.stat_labels` 补「智力 / 魅力」，全项目 stat 动作全部生效 |
+| `data/game/maps/main_building_2f.json` | 文件存在但 `registry.json` 未登记，`map:main_building_2f` 进不去 | `maps` 补 `{ "id": "main_building_2f", "file": "maps/main_building_2f.json" }`；F9 面板加直达按钮 |
+| `data/game/maps/science_building.json` | `collision_boxes: []`，可穿墙 | 用 `interior.courtyard_walls` 4 段 + 房间外框 4 段生成 8 个碰撞箱 |
+| `scenes/ui/DebugPanel.gd` | 7 个小游戏按钮**缩进错位**，跑在函数体外，整个文件编译不过 | 归位到 `_add_button` 序列内 |
+| `scenes/minigame/MinigameLayer.gd` | 成员变量 `_input` 与 Godot 虚函数 `_input` 同名，编译报 `Function "_input" has the same name as a previously declared variable` | 全量改名 `_typed` |
+| `scenes/minigame/MinigameLayer.gd` | `_canvas` 未就绪时调 `queue_redraw()` 刷屏 `Cannot call method 'queue_redraw' on a null value` | `_draw_all` / `_input` 入口加 `if _canvas == null: return` 守卫 |
+| `scenes/minigame/MinigameLayer.gd` | bird 用列表索引判重，删管道后索引漂移 → 重复计分 | 管道带自增 `uid`，按 uid 判重 |
+| `scenes/minigame/MinigameLayer.gd` | quiz 答完最后一题后 `_fb_timer` 不推进，卡死无法结算 | 去掉 `_q_index < size-1` 限制，交给 `_next_question()` 越界结算 |
+| `scenes/campus/CampusScene.gd` | `start_minigame` / `_on_minigame_finished` / `_on_minigame_closed` 逻辑写在函数体外（与 DebugPanel 同源的手工编辑事故），缩进错位 | 重写这三个函数并接回信号 |
+| `data/game/maps/campus_main.json` | `background_image` 指向 `C:/Users/seewo/Desktop/...`，换机即空白 | 改 `res://assets/images/campus_pixel.png` |
+
+### 16.2 仍待修
 
 | 位置 | 问题 | 影响 |
 |---|---|---|
-| `data/game/dialogues/librarian.json` | 选项 `"next": "null"`（**字符串**，不是 `null`） | 选中后 `_enter_node` 找不到节点 → push_warning 后 `_finish()`，表现为"点了没反应" |
-| `data/game/dialogues/greeting.json` | `"speaker": ""` 且 `"text": "我叫"` 断句 | 显示空白说话人 + 半句话 |
-| `data/game/maps/campus_main.json` | 触发器 `door_swim-pool` / `星芷` 的 `actions` 为空数组 | 走过去什么都不发生（星芷应是"好感 10 开门"的钩子） |
-| `data/game/chapters/prologue.json` | `stat: wisdom` / `charisma` 未定义 | `add_stat` 警告并返回 0，选项数值无效果 |
-| `data/game/maps/main_building_2f.json` | 文件存在但 `registry.json` 未登记 | 无法通过 `map:main_building_2f` 进入 |
-| `data/game/maps/science_building.json` | `collision_boxes` 为空 | 可穿墙 |
+| `data/game/maps/campus_main.json` | 触发器 `door_swim-pool` / `星芷` 的 `actions` 为空数组 | 走过去什么都不发生（星芷应是「好感 10 开门」的钩子） |
 | `data/game/chapters/start_class_selfintroduce.json` | 只有一句占位文本 | 第一章主线断在此处 |
-| `data/characters.json` | 缺 `星然` / `穆老师` / `小白` | 原案主要角色无法走好感 |
-| `data/questions.json` | 三难度题库全空 | quiz 小游戏无题可出 |
-| `StoryManager._apply_effects` | `stats_enable` 是 `pass` | 数值面板"解锁"状态无处记录（需加 flag） |
-
----
+| `data/characters.json` | 缺 `星然` / `穆老师` / `小白`；`xingjing` 的 name 写成「星境」（原案是**星镜**） | 原案主要角色无法走好感 |
+| `data/questions.json` | 三难度题库全空（小游戏暂用 `MinigameLayer.QUIZ_BANK` 内置 8 题兜底） | quiz 内容不可配置 |
+| `StoryManager._apply_effects` | `stats_enable` 是 `pass` | 数值面板「解锁」状态无处记录（需加 flag） |
+| `StoryManager._apply_ref` | 只认 `map/chapter/minigame/classroom` 四种前缀 | 新引用类型要同步改这里 |
 
 ## 17. 加内容的操作手册
 
@@ -754,6 +828,8 @@ CampusScene._ready()
 2. `GameState.STAT_BOUNDS` 加上下界
 3. `data/ui_text.json` 的 `stat_labels` 加中文标签
 4. 数值面板/状态书自动渲染
+
+> 历史遗留：`wisdom` / `charisma` 来自 PyGame 版 `settings.DEFAULT_STATS`（智力/魅力，初值 10 无上限），Godot 版现已正式纳入总表，不要再当作「未定义属性」。
 
 ---
 
@@ -815,4 +891,10 @@ CampusScene._ready()
 - **2026-12-11（收尾）**：修 `--smoke` 文档错字（`run_smoke_test()` 首字母被换行吞掉）；`galgame/` 的 `__pycache__` 移出版本控制（物理保留）。
 - **2026-12-12**：存档/读档按钮接 F9 面板；角色立绘（缺失回退 `player.jpg`）；玩家 Sprite2D + 平滑相机；像素风 `campus_pixel.png` + `tools/map_pixelize.py`；F8 地图编辑器（触发器/碰撞箱差分编辑）；`--smoke` PASS。
 - **2026-12-12（启动与 HUD 修复）**：修 `启动星缘.bat` 中文乱码（原内容被存成 UTF-8 但 cmd 代码页 936，标题显示成 `鏄熺紭`）+ SmartScreen 拦截——改为纯 ASCII 内容、GBK 编码、`Start-Process` 拉起 exe；新增 `启动星缘.lnk`（项目根）与桌面 `星缘.lnk`，双击不弹 SmartScreen。HUD 重做：左上信息区加半透明底板 + 字体描边（原来直接压在亮色地图上看不清）；`地图` 行取错值的 bug 修复（`_on_map_loaded` 里用了尚未赋值的 `current_map_id`，显示为空）；操作提示移到右上角小字，不再被底部对话框遮挡；删掉重复的 hint 文案。
+- **2026-12-12（小游戏接入 + 数据修复批）**：
+  - **7 个小游戏全部接通**：新增 `scenes/minigame/MinigameLayer.gd`（1100+ 行），把 PyGame 版 `minigame_scene.py` 的 catch（星光接物）/ dodge（星尘躲避）/ bird（飞鸟挑战 Flappy）/ chase（追逐）/ memory（数字记忆）/ quiz（星缘问答）/ battle（深渊魔像弹幕战）1:1 移植；`CampusScene.start_minigame()` 走 `registry.json` 校验后挂载，结算回写数值（quiz/memory → IQ 学术 +0.2，battle/chase → 声誉 +2，bird → 星之力 +3，其余 → 星之力 +1，通过后再加星琪好感 +1）。
+  - **双层自检**：`tools/minigame_smoke.gd`（玩法层，带作弊钩子跑满 7 条结算路径）+ `tools/integration_smoke.gd`（接入层，验证挂载/结算/关闭/清空）。两者均 `PASS`。
+  - **启动器**：`tools/launcher_win/Launcher.cs` 重编 `启动星缘.exe`（66048 B，`--debug` 切 console 引擎、`--smoke` 直通自检）。解决「目前无法访问 SmartScreen / 文件类型 @@FileType@@」弹窗：`启动星缘.bat` 等四个文件复查均无 Zone.Identifier，拦的是 `.bat` 的文件类型关联，`.exe` 直启不受影响。
+  - **数据修复 12 项**：见 §16.1 台账（librarian `"null"`、greeting 断句、wisdom/charisma 正式建档、注册 `main_building_2f`、`science_building` 补 8 个碰撞箱、DebugPanel/CampusScene 缩进错位、MinigameLayer 四处运行时缺陷）。
+  - `--smoke` / `minigame_smoke` / `integration_smoke` 三者复跑全 `PASS`。
 - **2026-12-12（本次）**：按 `《星缘》故事线原案设计.md` + PyGame 版 README 重写本文件为**完整开发文档**——补世界观/剧情线/角色表/谜面约束、数值与 IQ 双轨、双时钟与时段结算、状态/事件/线路/形态系统、三大标识符、全量数据协议与动作表、代码结构与信号图、存档格式、前端工具、**P0–P3 开发路线图**、10 项已知缺陷、加内容手册、PyGame 对照表；修 `campus_main.json` 的 `background_image` 外机绝对路径 → `res://assets/images/campus_pixel.png`。

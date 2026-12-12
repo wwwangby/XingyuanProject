@@ -10,6 +10,7 @@ signal request_map_load()
 signal request_editor_toggle()
 signal request_pixel_rebuild()
 signal request_pixel_export()
+signal request_minigame(minigame_id)
 
 const REFRESH_INTERVAL := 0.25
 
@@ -84,7 +85,17 @@ func _ready() -> void:
 	_add_button(actions, "地图：main_building", "map", "main_building")
 	_add_button(actions, "地图：science_building", "map", "science_building")
 	_add_button(actions, "地图：classroom_main", "map", "classroom_main")
+	_add_button(actions, "地图：main_building_2f", "map", "main_building_2f")
 	_add_button(actions, "重载剧情/地图数据", "reload_data", null)
+
+	_add_section(actions, "小游戏 / Minigame")
+	_add_button(actions, "catch · 星光接物", "minigame", "catch")
+	_add_button(actions, "dodge · 星尘躲避", "minigame", "dodge")
+	_add_button(actions, "bird · 飞鸟挑战", "minigame", "bird")
+	_add_button(actions, "chase · 追鸟挑战", "minigame", "chase")
+	_add_button(actions, "memory · 数字记忆", "minigame", "memory")
+	_add_button(actions, "quiz · 星缘问答", "minigame", "quiz")
+	_add_button(actions, "battle · 深渊魔像", "minigame", "battle")
 
 	_add_section(actions, "存档 / 自检")
 	_add_button(actions, "保存存档", "save", null)

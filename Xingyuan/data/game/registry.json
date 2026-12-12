@@ -1,136 +1,140 @@
 {
-  "maps": [
-    {
-      "id": "campus_main",
-      "file": "maps/campus_main.json"
-    },
-    {
-      "id": "main_building",
-      "file": "maps/main_building.json"
-    },
-    {
-      "id": "science_building",
-      "file": "maps/science_building.json"
-    },
-    {
-      "id": "classroom_main",
-      "file": "maps/classroom_main.json"
-    }
-  ],
-  "chapters": [
-    {
-      "id": "prologue",
-      "file": "chapters/prologue.json",
-      "next": "map:campus_main",
-      "start_map": "campus_main",
-      "return_to": "map"
-    },
-    {
-      "id": "greeting_gate",
-      "file": "chapters/greeting_gate.json",
-      "next": null,
-      "return_to": "map"
-    },
-    {
-      "id": "librarian_talk",
-      "file": "chapters/librarian_talk.json",
-      "next": null,
-      "return_to": "map"
-    },
-    {
-      "id": "council_talk",
-      "file": "chapters/council_talk.json",
-      "next": null,
-      "return_to": "map"
-    },
-    {
-      "id": "researcher_talk",
-      "file": "chapters/researcher_talk.json",
-      "next": null,
-      "return_to": "map"
-    },
-    {
-      "id": "classmate_chen_talk",
-      "file": "chapters/classmate_chen_talk.json"
-    },
-    {
-      "id": "classmate_lin_talk",
-      "file": "chapters/classmate_lin_talk.json"
-    },
-    {
-      "id": "classmate_xu_talk",
-      "file": "chapters/classmate_xu_talk.json"
-    },
-    {
-      "id": "start_class_selfintroduce",
-      "file": "chapters/start_class_selfintroduce.json",
-      "return_to": "map"
-    }
-  ],
-  "minigames": [
-    {
-      "id": "catch",
-      "config": {
-        "target_score": 30,
-        "spawn_interval": 45,
-        "fall_speed": 6,
-        "player_speed": 30
-      }
-    },
-    {
-      "id": "dodge",
-      "config": {
-        "target_score": 300,
-        "spawn_interval": 16,
-        "spawn_count": 3,
-        "fall_speed": 9,
-        "player_speed": 9,
-        "item_size": 28
-      }
-    },
-    {
-      "id": "bird",
-      "config": {
-        "gravity": 0.55,
-        "flap": -8,
-        "pipe_gap": 140,
-        "pipe_speed": 3,
-        "pipe_interval": 90,
-        "target_score": 20
-      }
-    },
-    {
-      "id": "chase",
-      "config": {
-        "time_limit": 30.0,
-        "player_speed": 5,
-        "bird_speed": 3.0
-      }
-    },
-    {
-      "id": "memory",
-      "config": {
-        "start_digits": 3,
-        "target_rounds": 5,
-        "show_frames": 120
-      }
-    },
-    {
-      "id": "quiz",
-      "config": {
-        "count": 5,
-        "target_score": 4
-      }
-    },
-    {
-      "id": "battle",
-      "config": {
-        "enemy_hp": 2400,
-        "attack_damage": 18,
-        "attack_cooldown": 8,
-        "player_hp": 100,
-        "player_speed": 7
-      }
-    }
-  ]
+	"maps": [
+		{
+			"id": "campus_main",
+			"file": "maps/campus_main.json"
+		},
+		{
+			"id": "main_building",
+			"file": "maps/main_building.json"
+		},
+		{
+			"id": "science_building",
+			"file": "maps/science_building.json"
+		},
+		{
+			"id": "classroom_main",
+			"file": "maps/classroom_main.json"
+		},
+		{
+			"id": "main_building_2f",
+			"file": "maps/main_building_2f.json"
+		}
+	],
+	"chapters": [
+		{
+			"id": "prologue",
+			"file": "chapters/prologue.json",
+			"next": "map:campus_main",
+			"start_map": "campus_main",
+			"return_to": "map"
+		},
+		{
+			"id": "greeting_gate",
+			"file": "chapters/greeting_gate.json",
+			"next": null,
+			"return_to": "map"
+		},
+		{
+			"id": "librarian_talk",
+			"file": "chapters/librarian_talk.json",
+			"next": null,
+			"return_to": "map"
+		},
+		{
+			"id": "council_talk",
+			"file": "chapters/council_talk.json",
+			"next": null,
+			"return_to": "map"
+		},
+		{
+			"id": "researcher_talk",
+			"file": "chapters/researcher_talk.json",
+			"next": null,
+			"return_to": "map"
+		},
+		{
+			"id": "classmate_chen_talk",
+			"file": "chapters/classmate_chen_talk.json"
+		},
+		{
+			"id": "classmate_lin_talk",
+			"file": "chapters/classmate_lin_talk.json"
+		},
+		{
+			"id": "classmate_xu_talk",
+			"file": "chapters/classmate_xu_talk.json"
+		},
+		{
+			"id": "start_class_selfintroduce",
+			"file": "chapters/start_class_selfintroduce.json",
+			"return_to": "map"
+		}
+	],
+	"minigames": [
+		{
+			"id": "catch",
+			"config": {
+				"target_score": 30,
+				"spawn_interval": 45,
+				"fall_speed": 6,
+				"player_speed": 30
+			}
+		},
+		{
+			"id": "dodge",
+			"config": {
+				"target_score": 300,
+				"spawn_interval": 16,
+				"spawn_count": 3,
+				"fall_speed": 9,
+				"player_speed": 9,
+				"item_size": 28
+			}
+		},
+		{
+			"id": "bird",
+			"config": {
+				"gravity": 0.55,
+				"flap": -8,
+				"pipe_gap": 140,
+				"pipe_speed": 3,
+				"pipe_interval": 90,
+				"target_score": 20
+			}
+		},
+		{
+			"id": "chase",
+			"config": {
+				"time_limit": 30.0,
+				"player_speed": 5,
+				"bird_speed": 3.0
+			}
+		},
+		{
+			"id": "memory",
+			"config": {
+				"start_digits": 3,
+				"target_rounds": 5,
+				"show_frames": 120
+			}
+		},
+		{
+			"id": "quiz",
+			"config": {
+				"count": 5,
+				"target_score": 4
+			}
+		},
+		{
+			"id": "battle",
+			"config": {
+				"enemy_hp": 2400,
+				"attack_damage": 18,
+				"attack_cooldown": 8,
+				"player_hp": 100,
+				"player_speed": 7
+			}
+		}
+	]
 }

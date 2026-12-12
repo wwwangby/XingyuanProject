@@ -14,14 +14,19 @@ signal chapter_changed(chapter)
 const DATA_ROOT := "res://data"
 const IQ_ACADEMIC_CAP := 5.0
 
+## 玩家属性总表。前 8 项是 Godot 版主数值；wisdom / charisma 是 PyGame 版
+## DEFAULT_STATS 遗留的通用属性（无实际上限），地图/章节里的 stat 动作仍在用，
+## 因此一并定义，保证 data/**/*.json 里的每一种 stat 都有落地字段。
 const PLAYER_DEFAULTS := {
 	"hp": 100.0, "hunger": 100.0, "mental": 100.0, "stamina": 100.0,
-	"star_energy": 0.0, "reputation": 0.0, "influence": 0.0, "iq": 0.0
+	"star_energy": 0.0, "reputation": 0.0, "influence": 0.0, "iq": 0.0,
+	"wisdom": 10.0, "charisma": 10.0
 }
 const STAT_BOUNDS := {
 	"hp": [0.0, 100.0], "hunger": [0.0, 100.0], "mental": [0.0, 100.0],
 	"reputation": [0.0, 999.0], "stamina": [0.0, 100.0],
-	"star_energy": [0.0, 999.0], "influence": [0.0, 9999.0], "iq": [0.0, 10.0]
+	"star_energy": [0.0, 999.0], "influence": [0.0, 9999.0], "iq": [0.0, 10.0],
+	"wisdom": [0.0, 9999.0], "charisma": [0.0, 9999.0]
 }
 const INPUT_ACTIONS := {
 	"move_left": KEY_A, "move_right": KEY_D, "move_up": KEY_W, "move_down": KEY_S,

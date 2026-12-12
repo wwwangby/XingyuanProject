@@ -5,6 +5,7 @@ const StatusBookScript := preload("res://scenes/ui/StatusBook.gd")
 const DialogueBoxScript := preload("res://scenes/ui/DialogueBox.gd")
 const DebugPanelScript := preload("res://scenes/ui/DebugPanel.gd")
 const MapEditorScript := preload("res://scenes/ui/MapEditor.gd")
+const MinigameLayerScript := preload("res://scenes/minigame/MinigameLayer.gd")
 
 const PLAYER_SPEED := 250.0
 const SPRINT_SPEED := 460.0
@@ -40,6 +41,8 @@ var _dialogue_source := "story"
 var _map_editor: Node2D
 var _editor_hint: Label
 var _story_hint_label: Label
+var _minigame: CanvasLayer = null
+var _minigame_active := false
 
 func _ready() -> void:
 	_build_world()
@@ -173,6 +176,7 @@ func _build_hud() -> void:
 	debug_panel.request_editor_toggle.connect(_on_request_editor_toggle)
 	debug_panel.request_pixel_rebuild.connect(_on_request_pixel_rebuild)
 	debug_panel.request_pixel_export.connect(_on_request_pixel_export)
+	debug_panel.request_minigame.connect(start_minigame)
 	add_child(debug_panel)
 
 	_map_editor = MapEditorScript.new()
@@ -545,6 +549,59 @@ func _on_request_pixel_export() -> void:
 		return
 	var path: String = _map_editor.export_full_map()
 	_hint_label.text = "地图导出：" + (path if path != "" else "失败")
+
+
+func start_minigame(minigame_id: String) -> void:
+	if minigame_id == "":
+		return
+	if _minigame != null:
+		return
+	var registered: Array = []
+	if FileAccess.file_exists("res://data/game/registry.json"):
+		var f := FileAccess.open("res://data/game/registry.json", FileAccess.READ)
+		if f != null:
+			var parsed: Variant = JSON.parse_string(f.get_as_text())
+			f.close()
+			if parsed is Dictionary:
+				var list: Variant = parsed.get("minigames", [])
+				if list is Array:
+					for item in list:
+						if item is Dictionary:
+							registered.append(str(item.get("id", "")))
+	if not registered.has(minigame_id):
+		push_warning("CampusScene: 未注册的小游戏 " + minigame_id)
+		_hint_label.text = "未注册的小游戏：" + minigame_id
+		return
+	_minigame = MinigameLayerScript.new()
+	_minigame.name = "MinigameLayer"
+	_minigame.finished.connect(_on_minigame_finished)
+	_minigame.closed.connect(_on_minigame_closed)
+	add_child(_minigame)
+	_minigame_active = true
+	_player.velocity = Vector2.ZERO
+	_hint_label.text = "小游戏进行中：" + minigame_id + " · ESC 放弃"
+	_minigame.start(minigame_id)
+
+
+func _on_minigame_finished(minigame_id: String, win: bool, score: int, detail: Dictionary) -> void:
+	if win:
+		match minigame_id:
+			"quiz", "memory":
+				GameState.add_iq("academic", 0.2)
+			"battle", "chase":
+				GameState.add_stat("reputation", 2.0)
+			"bird":
+				GameState.add_stat("star_energy", 3.0)
+			_:
+				GameState.add_stat("star_energy", 1.0)
+		GameState.add_affection("xingqi", 1.0)
+	_hint_label.text = "小游戏 · %s · 得分 %d · %s" % [
+		"通过" if win else "失败", score, str(detail.get("kind", minigame_id))]
+
+
+func _on_minigame_closed() -> void:
+	_minigame = null
+	_minigame_active = false
 
 
 func run_smoke_test() -> void:

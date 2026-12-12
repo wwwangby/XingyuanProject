@@ -40,15 +40,28 @@
 >
 > **关于「目前无法访问 SmartScreen / 文件类型 @@FileType@@」弹窗**：那是 Windows 对无签名 *脚本类型* 的联网校验（本机到微软校验服务的连接被重置，它只能让你手点），不是程序报错。`启动星缘.exe` 是用本机 `csc` 编译的原生启动器（无数字签名、无 Zone.Identifier），双击它**不会**被拦。源码在 `tools/launcher_win/Launcher.cs`，想重新编译见 `Xingyuan/README.md` §14。
 
-## 本次更新（2026-12-12）
+## 本次更新（2026-12-12 夜）
 
-**文档**：`Xingyuan/README.md` 重写为完整开发文档（43700 字节 / 758 行 / 21 节）——世界观与序章+第一章全情节、六个核心谜面、8 位角色表、8 项数值与 IQ 双轨、双时钟与时段结算、状态/事件/线路/形态系统、三大标识符、全量数据协议与动作表、代码结构与信号图、存档格式、F9/F8 前端工具、**P0–P3 开发路线图**、10 项已知缺陷、加内容操作手册、PyGame 对照表、目录保留声明。
+**小游戏全部接通**：新增 `Xingyuan/scenes/minigame/MinigameLayer.gd`（约 1100 行），把 PyGame 版 `minigame_scene.py` 的 7 种玩法 1:1 移植过来——
+`catch`（星光接物）/ `dodge`（星尘躲避）/ `bird`（飞鸟挑战 Flappy）/ `chase`（追逐）/ `memory`（数字记忆）/ `quiz`（星缘问答）/ `battle`（深渊魔像弹幕战）。
+`CampusScene.start_minigame()` 先过 `registry.json` 校验再挂载，结算回写数值（quiz/memory → IQ 学术 +0.2，battle/chase → 声誉 +2，bird → 星之力 +3，其余 → 星之力 +1，通过后星琪好感 +1）。F9 面板加了 7 个小游戏直达按钮。
 
-**修复**：`Xingyuan/data/game/maps/campus_main.json` 的 `background_image` 从外机绝对路径 `C:/Users/seewo/Desktop/…jpg` 改为 `res://assets/images/campus_pixel.png`。
+**双层自检**：`Xingyuan/tools/minigame_smoke.gd`（玩法层，带作弊钩子跑满 7 条结算路径）+ `Xingyuan/tools/integration_smoke.gd`（接入层，验证挂载/结算/关闭/清引用）。两者均 `PASS`，失败退出码 1，可直接进 CI。
 
-**工具**：新增 `tools/gh_sync.py`（见下节）；新增 `启动星缘.exe` 原生启动器（`tools/launcher_win/Launcher.cs`，`csc` 编译，规避 SmartScreen 弹窗）。
+**数据修复 12 项**：
+- `wisdom` / `charisma` 正式纳入 `GameState.PLAYER_DEFAULTS`（初值 10）与 `STAT_BOUNDS`（0–9999），`ui_text.stat_labels` 补「智力 / 魅力」——之前 7 个文件里的 `stat` 动作全部丢失效果；
+- `librarian.json` 的 `"next": "null"`（字符串）→ JSON `null`，选项不再「点了没反应」；
+- `greeting.json` 的空说话人与断句补完；
+- `main_building_2f` 补登 `registry.json`，F9 面板加直达；
+- `science_building.json` 补 8 个碰撞箱，不再穿墙；
+- `DebugPanel.gd` / `CampusScene.gd` 里小游戏相关代码的**缩进错位**（跑在函数体外，整个文件编译不过）归位；
+- `MinigameLayer.gd` 四处运行时缺陷：成员变量 `_input` 与虚函数 `_input` 重名、`_canvas == null` 时 `queue_redraw()` 刷屏报错、bird 管道索引漂移重复计分、quiz 答完最后一题卡死。
 
-**视觉**：地图底图改为 galgame 柔光风格（`tools/map_galstyle.py` → `assets/images/campus_gal.png`，2400×1600，裁掉测绘坐标、BICUBIC 放大 + 高斯 + 暖光 + 暗角）；玩家改为 42×58 描边立牌 `assets/images/player_top.png`；HUD 与对话框全部圆角化（`StyleBoxFlat`）；修开局相机落在底图外的问题。详见 `Xingyuan/README.md` §14「视觉管线」。
+**启动器**：`tools/launcher_win/Launcher.cs` 重编 `启动星缘.exe`（66048 B），`--debug` 切 console 引擎、`--smoke` 直通自检。 「目前无法访问 SmartScreen / 文件类型 @@FileType@@」弹窗的成因与规避写进 `Xingyuan/README.md` §14（核心结论：双击 `.bat` 会走 SmartScreen，本机连不上校验服务就降级成“你自己决定”；且系统里 `.bat` 的文件类型描述被改坏了。改双击 `启动星缘.exe` 即不弹）。
+
+**文档**：`Xingyuan/README.md` 补 §13.4 小游戏双层自检、§16 改为「缺陷台账」（本轮已修 12 项 + 仍待修 6 项）、§17 补数值遗留说明、代码结构树补 `minigame/` 与 `tools/`、信号图补小游戏链路。
+
+**复验**：`--smoke` / `minigame_smoke` / `integration_smoke` 三者均 `PASS`。
 
 ## 推送到 GitHub
 
