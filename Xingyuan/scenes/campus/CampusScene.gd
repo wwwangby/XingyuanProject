@@ -76,6 +76,8 @@ func _ready() -> void:
 		call_deferred("run_editor_smoke_test")
 	if "--shot" in cli:
 		call_deferred("run_shot")
+	if "--shot-editors" in cli:
+		call_deferred("run_editor_shot")
 
 func _build_world() -> void:
 	_view = get_viewport_rect().size
@@ -759,3 +761,25 @@ func run_shot() -> void:
 	img.save_png("C:/Files/XingyuanProject/tools/shot_campus.png")
 	print("[SHOT] saved ", img.get_width(), "x", img.get_height())
 	get_tree().quit()
+
+
+func run_editor_shot() -> void:
+	for i in 90:
+		await get_tree().process_frame
+	_on_request_story_editor()
+	for i in 20:
+		await get_tree().process_frame
+	_save_shot("shot_story_editor.png")
+	_on_request_story_editor()
+	_on_request_editor_toggle()
+	for i in 20:
+		await get_tree().process_frame
+	_save_shot("shot_map_editor.png")
+	get_tree().quit()
+
+
+func _save_shot(file_name: String) -> void:
+	var path := "C:/Files/XingyuanProject/tools/" + file_name
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(path)
+	print("[SHOT] ", path, " ", img.get_width(), "x", img.get_height())

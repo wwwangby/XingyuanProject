@@ -825,6 +825,36 @@ PASS 输出：
 
 ---
 
+### 13.8 截图自检 `--shot` / `--shot-editors`
+
+编辑器是纯 GUI 的东西，`--editor-smoke` 只能证明"数据写对了"，证明不了"画出来了、按钮在位置上"。所以另开两条截图通道：跑起来 → 等若干帧 → `get_viewport().get_texture().get_image().save_png()` → 退出。产物落在 `C:/Files/XingyuanProject/tools/`（已 gitignore 的临时目录之外，看的时候直接开）。
+
+```powershell
+# 主场景一张
+& "..\tools\Godot4.7.2\Godot_v4.7.2-stable_win64_console.exe" `
+  --path "C:\Files\XingyuanProject\Xingyuan" --shot
+# 两个编辑器各一张
+& "..\tools\Godot4.7.2\Godot_v4.7.2-stable_win64_console.exe" `
+  --path "C:\Files\XingyuanProject\Xingyuan" --shot-editors
+```
+
+| 开关 | 函数 | 产物 | 抓什么 |
+|---|---|---|---|
+| `--shot` | `CampusScene.run_shot()` | `shot_campus.png` | 地图 + HUD + 对话框首帧 |
+| `--shot-editors` | `CampusScene.run_editor_shot()` | `shot_story_editor.png`、`shot_map_editor.png` | F7 剧情编辑器、F8 地图编辑器 |
+
+`run_editor_shot()` 的顺序是：等 90 帧（让地图和对话框初始化完）→ `_on_request_story_editor()` 开 F7 → 等 20 帧 → 存档 → 再 `_on_request_story_editor()` 关掉 → `_on_request_editor_toggle()` 开 F8 → 等 20 帧 → 存档 → `quit()`。辅助函数 `_save_shot(file_name)` 只管拼路径 + 存图 + 打一行 `[SHOT] <path> <w>x<h>`。
+
+> **踩坑**：不能拿 `-s res://tools/xxx.gd`（`extends SceneTree`）去截编辑器。一是 `-s` 只认项目内脚本，放仓库根的 `tools/` 会 `File not found`；二是 headless 下 `get_root().get_viewport().get_texture()` 返回 `null`，根本没有渲染目标。截图必须走**游戏内 CLI 分支**，让主场景自己活着渲染。另外 headless 下 `-s` 脚本抛错后不会自动 `quit()`，命令会一直挂到 300 秒超时并把 pwsh 会话一起重置 —— 一定加超时或改用 CLI 分支。
+
+截图验收清单（改 UI 后照着看）：
+
+1. 底图是不是 `campus_restyle.png` 的柔光 gal 风，上下有没有露黑边
+2. HUD 五区（左上数值 / 右上提示 / 底部对话框 / 左下按键条 / 中部小游戏层）有没有互相压字
+3. 右上角提示是否含「F9 面板 · F8 地图 · F7 剧情」三件套
+4. F7 左列是否 13 项（9 章节 + 4 对话图），中列是否列出起始节点，右列字段是否齐全
+5. F8 顶部提示条是否列出 `1/2 画笔 · 拖拽建框 · T 改判 · E 属性 · D 复制 · Del 删除 · Esc 取消`
+
 ## 14. 运行
 
 **三种启动方式，任选一种：**
@@ -1081,6 +1111,13 @@ CampusScene._ready()
 
 ## 20. 更新记录
 
+- **2026-12-12（截图自检通道 `--shot` / `--shot-editors`）**：
+  - **新增 `CampusScene.run_shot()`**：主场景渲染若干帧后 `get_viewport().get_texture().get_image().save_png()` 落到 `tools/shot_campus.png`，用于验证底图/HUD/对话框首帧的实际观感。
+  - **新增 `CampusScene.run_editor_shot()` + `_save_shot(file_name)`**：自动开 F7 存一张、关 F7 开 F8 再存一张，一次跑出 `shot_story_editor.png` / `shot_map_editor.png`。CLI 入口 `--shot-editors`。
+  - **为什么要它**：`--editor-smoke` 只能断言数据写对了，断言不了「控件在不在、有没有互相压字、提示条文案对不对」。截图是唯一能一眼看出 UI 回归的手段。
+  - **踩坑记录**：`-s res://xxx.gd`（`extends SceneTree`）跑编辑器截图行不通 —— ① `-s` 只认项目内脚本，放仓库根 `tools/` 会 `File not found`；② headless 没有渲染目标，`get_viewport().get_texture()` 返回 `null`；③ headless 下 `-s` 脚本抛错不会自动退出，会挂到 300 秒超时并连带重置 pwsh 会话。结论：**截图必须走游戏内 CLI 分支**，让主场景活着渲染。
+  - **首轮截图验收结论**：底图为 `campus_restyle.png` 柔光 gal 风、无黑边；HUD 五区无压字；右上角提示已是「WASD 移动 · Shift 疾跑 · B 状态书 · F9 开发面板 · F8 地图编辑 · F7 剧情编辑」；F7 左列 13 项（9 章节 + 4 对话图）、F8 属性面板含 `类型/标签/ID/x/y/w/h/激活/可重复/actions/删除/复制`。
+  - `--smoke` / `--editor-smoke` / `--shot` / `--shot-editors` 四条通道均正常。
 - **2026-12-12（存储层 Storage：修 `user://` 写入全面失败）**：
   - **新增 `autoload/Storage.gd`（161 行）**：`user://` 不可写时（本机 `ERR_CANT_OPEN(12)`）自动回落到项目内 `user_data/`，判定方式是「写探针文件再删」。API：`path/ensure_dir/write_text/read_text/exists/remove/list_files/display/migrate`。作为 `project.godot` 的第一个 autoload。
   - **改造 6 个调用点**：`SaveManager`（整文件重写）、`StoryManager`（覆盖层扫描 + `drop_overlay` + 新增 `get_overlay_path`）、`MapEditor`（`_edit_path`/`load_edits`/`save_edits`/`export_full_map`）、`StoryEditor`（`_save_payload`）、`CampusScene`（保存提示文案）。**全项目 `user://` 直接引用清零。**
