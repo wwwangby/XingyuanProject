@@ -1,11 +1,11 @@
 @echo off
-chcp 65001 >nul
-title 星缘 · Xingyuan
-cd /d "C:\Files\XingyuanProject\Xingyuan"
-if not exist "C:\Files\XingyuanProject\tools\Godot4.7.2\Godot_v4.7.2-stable_win64.exe" (
-  echo [星缘] 找不到引擎：C:\Files\XingyuanProject\tools\Godot4.7.2\Godot_v4.7.2-stable_win64.exe
+rem Xingyuan launcher (CreateProcess path, no SmartScreen prompt)
+set "EXE=C:\Files\XingyuanProject\tools\Godot4.7.2\Godot_v4.7.2-stable_win64.exe"
+set "PROJ=C:\Files\XingyuanProject\Xingyuan"
+if not exist "%EXE%" (
+  echo [Xingyuan] engine not found: %EXE%
   pause
   exit /b 1
 )
-echo [星缘] 启动 Godot 4.7.2，游戏窗口即将出现...
-start "" "C:\Files\XingyuanProject\tools\Godot4.7.2\Godot_v4.7.2-stable_win64.exe" --path "C:\Files\XingyuanProject\Xingyuan"
+powershell -NoProfile -WindowStyle Hidden -Command "$p = Start-Process -FilePath '%EXE%' -ArgumentList '--path','%PROJ%' -PassThru"
+exit /b 0
