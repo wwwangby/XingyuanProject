@@ -11,6 +11,8 @@ const SPRINT_SPEED := 460.0
 const SPRINT_TIRED_SECONDS := 30.0
 const STAMINA_DRAIN := 8.0
 const STAMINA_REGEN := 12.0
+const PLAYER_TEXTURE_PATH := "res://assets/images/player_top.png"
+const PLAYER_SPRITE_SCALE := 0.87
 
 var current_scene_id := ""
 var current_map_id := ""
@@ -28,6 +30,7 @@ var _room_label: Label
 var _form_label: Label
 var _map_label: Label
 var _hint_label: Label
+var _player_sprite: Sprite2D
 var _controls_label: Label
 var _dialogue_box: CanvasLayer
 var _fired_events: Array = []
@@ -36,6 +39,7 @@ var _scene_queue: Array = []
 var _dialogue_source := "story"
 var _map_editor: Node2D
 var _editor_hint: Label
+var _story_hint_label: Label
 
 func _ready() -> void:
 	_build_world()
@@ -73,24 +77,29 @@ func _build_world() -> void:
 	_world.add_child(_trigger_layer)
 	_player = CharacterBody2D.new()
 	_player.name = "Player"
+	# 立牌贴图：32x48 逻辑尺寸，柔光描边
 	var body_sprite := Sprite2D.new()
 	body_sprite.name = "Body"
-	var player_tex := load("res://assets/images/player.jpg") as Texture2D
+	var player_tex := load(PLAYER_TEXTURE_PATH) as Texture2D
 	if player_tex != null:
 		body_sprite.texture = player_tex
-		body_sprite.scale = Vector2(46.0 / float(player_tex.get_width()), 46.0 / float(player_tex.get_height()))
-		body_sprite.position = Vector2(0, 0)
+		body_sprite.centered = true
+		body_sprite.scale = Vector2(PLAYER_SPRITE_SCALE, PLAYER_SPRITE_SCALE)
+		body_sprite.position = Vector2(0, -3)
+		body_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		_player.add_child(body_sprite)
+	else:
+		var body_rect := ColorRect.new()
+		body_rect.color = Color("#f0e2c8")
+		body_rect.position = Vector2(-13, -23)
+		body_rect.size = Vector2(26, 46)
+		_player.add_child(body_rect)
+	_player_sprite = body_sprite
 	var collider := CollisionShape2D.new()
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2(26, 46)
 	collider.shape = shape
 	_player.add_child(collider)
-	var body_rect := ColorRect.new()
-	body_rect.color = Color("#f0e2c8")
-	body_rect.position = Vector2(-13, -23)
-	body_rect.size = Vector2(26, 46)
-	_player.add_child(body_rect)
 	_world.add_child(_player)
 
 func _style_hud_label(lb: Label, size: int) -> void:
@@ -103,12 +112,20 @@ func _build_hud() -> void:
 	var hud := CanvasLayer.new()
 	hud.layer = 10
 	add_child(hud)
-	var plate := ColorRect.new()
+	# 圆角柔和底板（StyleBoxFlat），替代硬边 ColorRect
+	var plate := Panel.new()
 	plate.name = "HudPlate"
-	plate.color = Color(0.04, 0.05, 0.09, 0.72)
 	plate.position = Vector2(12, 12)
-	plate.size = Vector2(452, 132)
+	plate.size = Vector2(452, 158)
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var plate_style := StyleBoxFlat.new()
+	plate_style.bg_color = Color(0.16, 0.14, 0.19, 0.62)
+	plate_style.set_corner_radius_all(10)
+	plate_style.set_border_width_all(1)
+	plate_style.border_color = Color(0.82, 0.76, 0.94, 0.26)
+	plate_style.shadow_color = Color(0.10, 0.08, 0.12, 0.22)
+	plate_style.shadow_size = 8
+	plate.add_theme_stylebox_override("panel", plate_style)
 	hud.add_child(plate)
 	_room_label = Label.new()
 	_room_label.position = Vector2(24, 20)
@@ -121,10 +138,15 @@ func _build_hud() -> void:
 	hud.add_child(_map_label)
 	_hint_label = Label.new()
 	_hint_label.position = Vector2(24, 103)
+	_story_hint_label = Label.new()
+	_story_hint_label.position = Vector2(24, 128)
+	hud.add_child(_story_hint_label)
 	hud.add_child(_hint_label)
 	for _lb in [_room_label, _form_label, _map_label]:
 		_style_hud_label(_lb, 18)
 	_style_hud_label(_hint_label, 15)
+	_style_hud_label(_story_hint_label, 15)
+	_story_hint_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.62, 0.95))
 	_hint_label.add_theme_color_override("font_color", Color(0.68, 0.80, 0.96, 1.0))
 	_hint_label.text = "WASD 移动 · Shift 疾跑 · B 状态书 · F9 开发面板 · F8 地图编辑"
 
@@ -157,7 +179,7 @@ func _build_hud() -> void:
 	_map_editor.name = "MapEditor"
 	_world.add_child(_map_editor)
 	_editor_hint = Label.new()
-	_editor_hint.position = Vector2(24, 152)
+	_editor_hint.position = Vector2(24, 178)
 	_editor_hint.visible = false
 	_style_hud_label(_editor_hint, 16)
 	_editor_hint.add_theme_color_override("font_color", Color(0.55, 0.95, 1.0, 1.0))
@@ -218,6 +240,7 @@ func load_map(map_id: String) -> void:
 func _on_map_loaded(_map_id: String, _map_data: Dictionary) -> void:
 	_player.global_position = MapManager.get_spawn()
 	_cam_init = false
+	_keep_player_in_view()
 	_room_label.text = GameState.ui_text("current_area") + str(MapManager._dget(MapManager.current_map, "name", _map_id))
 	_map_label.text = "地图 " + str(_map_id)
 
@@ -244,19 +267,21 @@ func _rebuild_map_visuals() -> void:
 		var bg_sprite := Sprite2D.new()
 		bg_sprite.name = "BackgroundImage"
 		bg_sprite.texture = bg_tex
+		bg_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		var ws: Vector2 = MapManager.get_world_size()
 		bg_sprite.position = ws * 0.5
 		bg_sprite.scale = Vector2(ws.x / float(bg_tex.get_width()), ws.y / float(bg_tex.get_height()))
 		_world.add_child(bg_sprite)
 		_world.move_child(bg_sprite, 1)
-	for decoration in MapManager.get_decorations():
-		_draw_decoration(decoration)
+	if bg_tex == null:
+		for decoration in MapManager.get_decorations():
+			_draw_decoration(decoration)
 	for box in MapManager.get_collision_boxes():
-		_draw_rect(_collision_layer, box, Color(0.9, 0.7, 0.3, 0.35))
+		_draw_rect(_collision_layer, box, Color(0.95, 0.72, 0.42, 0.10))
 	for trigger in MapManager.get_triggers():
 		var rect: Variant = trigger.get("rect", []) if trigger is Dictionary else []
 		if rect is Array and rect.size() >= 4:
-			_draw_rect(_trigger_layer, rect, Color(0.4, 0.8, 1.0, 0.22))
+			_draw_rect(_trigger_layer, rect, Color(0.45, 0.82, 1.0, 0.09))
 	_hint_label.text = "触发器 " + str(MapManager.get_triggers().size()) + " · 碰撞 " + str(MapManager.get_collision_boxes().size())
 
 func _draw_decoration(decoration: Variant) -> void:
@@ -272,11 +297,15 @@ func _draw_decoration(decoration: Variant) -> void:
 	elif kind == "circle":
 		var center: Variant = decoration.get("center", [0, 0])
 		var radius := float(decoration.get("radius", 0))
-		if center is Array and center.size() >= 2:
-			var circle := ColorRect.new()
-			circle.position = Vector2(float(center[0]) - radius, float(center[1]) - radius)
-			circle.size = Vector2(radius * 2, radius * 2)
+		if center is Array and center.size() >= 2 and radius > 0.0:
+			var circle := Polygon2D.new()
+			var pts := PackedVector2Array()
+			for k in range(28):
+				var ang := TAU * float(k) / 28.0
+				pts.append(Vector2(cos(ang), sin(ang)) * radius)
+			circle.polygon = pts
 			circle.color = color
+			circle.position = Vector2(float(center[0]), float(center[1]))
 			_world.add_child(circle)
 
 func _draw_rect(parent: Node2D, rect: Variant, color: Color) -> void:
@@ -299,6 +328,8 @@ func _keep_player_in_view() -> void:
 	if not _cam_init:
 		_cam_pos = cam_target
 		_cam_init = true
+		_world.position = -_cam_pos.round()
+		return
 	else:
 		_cam_pos = _cam_pos.lerp(cam_target, 1.0 - exp(-12.0 * get_physics_process_delta_time()))
 	_world.position = -_cam_pos.round()
@@ -342,7 +373,7 @@ func _queue_dialogue(dialogue_id: String, _title: String) -> void:
 	# 单一真相源：装配 StoryManager 节点图，UI 由 node_entered 信号驱动。
 	_dialogue_source = "story"
 	if StoryManager.play_graph(dialogue_id):
-		_hint_label.text = "对话：" + dialogue_id
+		_story_hint_label.text = "对话：" + dialogue_id
 
 func _on_story_node_selected(dialogue_id: String, node_id: String, option_index: int) -> void:
 	if _dialogue_source == "manager":
@@ -368,7 +399,7 @@ func _on_dialogue_manager_started(dialogue_id: String, lines: Array) -> void:
 		})
 	if display_lines.size() > 0:
 		_dialogue_box.start_data(display_lines, dialogue_id)
-		_hint_label.text = "对话：" + dialogue_id
+		_story_hint_label.text = "对话：" + dialogue_id
 
 func _on_story_node_entered(node_id: String, node: Dictionary) -> void:
 	if _dialogue_source != "story":
@@ -377,7 +408,7 @@ func _on_story_node_entered(node_id: String, node: Dictionary) -> void:
 	display["node_id"] = node_id
 	_dialogue_box.show_node(StoryManager.current_id, node_id, display)
 	var opts: Variant = node.get("options", [])
-	_hint_label.text = "对话：" + StoryManager.current_id + " · 节点 " + node_id + (" · 请选择" if opts is Array and opts.size() > 0 else "")
+	_story_hint_label.text = "对话：" + StoryManager.current_id + " · 节点 " + node_id + (" · 请选择" if opts is Array and opts.size() > 0 else "")
 
 func _on_story_finished(_chapter_id: String) -> void:
 	_dialogue_box.hide()

@@ -594,9 +594,16 @@ EventManager.event_fired ──────────► CampusScene._on_event
 
 | 方式 | 位置 | 说明 |
 |---|---|---|
-| 快捷方式 | 项目根 `启动星缘.lnk`、桌面 `星缘.lnk` | 双击即开，**不弹 SmartScreen**（走 `.lnk` → 直接 `CreateProcess`） |
-| 批处理 | `启动星缘.bat` | 纯 ASCII 内容 + GBK 编码，经 PowerShell `Start-Process` 拉起引擎，绕开 ShellExecute 的 SmartScreen 拦截 |
+| **启动器（首选）** | 项目根 `启动星缘.exe`、`启动星缘.lnk`、桌面 `星缘.lnk` | 本地 `csc` 编出的小启动器（65 KB，无数字签名也无 Zone.Identifier），内部 `CreateProcess` 直接拉起 Godot。**不触发 SmartScreen**，无控制台窗口 |
+| 批处理 | `启动星缘.bat` | 保留作兼容。纯 ASCII 内容 + GBK 编码 + `Start-Process`；若系统 `.bat` 文件类型描述被改坏（弹窗显示 `文件类型：@@FileType@@`）仍可能被拦一次 |
 | 手动 | 见下 | 排查用 |
+
+> **启动器源码**：`tools/launcher_win/Launcher.cs`（+ `xingyuan.ico`）。重新编译：
+> ```powershell
+> & "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /target:winexe /optimize+ `
+>   /win32icon:"tools\launcher_win\xingyuan.ico" /out:"启动星缘.exe" "tools\launcher_win\Launcher.cs"
+> ```
+> 传 `--debug` 时改用 console 版引擎，能看到完整 stdout。
 
 ```powershell
 # 图形版
@@ -613,6 +620,28 @@ EventManager.event_fired ──────────► CampusScene._on_event
 ```
 
 > **关于「目前无法访问 SmartScreen」弹窗**：那个蓝色窗口是 Windows 的 SmartScreen 对 `.bat`（脚本文件类型，无数字签名）的联网校验提示，不是程序错误。本机到 `github.com` / MS 校验服务的连接被重置，所以它连不上只能让你手点。现在已用两种方式规避：① 新增 `.lnk` 快捷方式（首选，直接调 exe）；② `.bat` 改为纯 ASCII + GBK 编码 + `Start-Process` 拉起，不再走 ShellExecute。若还想彻底关掉，可在「Windows 安全中心 → 应用和浏览器控制 → 基于声誉的保护」里关闭「检查应用和文件」。
+
+### 视觉管线（美术资源从哪来）
+
+地图与角色**不是手绘资产，是脚本生成**的。三支脚本都在 `tools/`，改完重跑即可，不用开编辑器：
+
+| 脚本 | 作用 | 关键参数 |
+|---|---|---|
+| `tools/map_galstyle.py` | 测绘底图 → galgame 柔光背景 | `CROP=(134,116,1350,900)` 裁掉四周坐标标注与空白街景；`LANCZOS` 拉到 2400×1600 → `BILINEAR` 降 1/2 → 逐像素 `classify()` 落低饱和调色板（GREEN/BLUE/CLAY/NEUTRAL 共 14 色）→ **`BICUBIC` 放大（绝不用 NEAREST）** → `GaussianBlur` → 13% 暖光混合 → 径向暗角 |
+| `tools/make_player_sprite.py` | 俯视玩家立牌 | 逻辑 32×48，`S=4` 超采样后 `LANCZOS` 缩回；头发用 `d.chord(...,180,360)` 半圆（**不能用整椭圆，会遮住眼睛**）；`MaxFilter(3)` 造外描边 + 高斯脚影 |
+| `tools/map_pixelize.py` | 像素风备选底图 | `campus_pixel.png`，已不接入 |
+
+产物：
+
+| 文件 | 尺寸 | 用在哪 |
+|---|---|---|
+| `assets/images/campus_gal.png` | 2400×1600 | `campus_main` 地图背景（`background_image`） |
+| `assets/images/player_top.png` | 42×58 | 玩家 `Sprite2D`，`PLAYER_SPRITE_SCALE=0.87` |
+| `assets/images/player.jpg` | 294×180 | 对话立绘兜底（`_portrait_marks` 全指向它） |
+
+> **两条铁律**：
+> 1. 新贴图丢进 `assets/images/` 后必须跑一次 `Godot...console.exe --headless --path <proj> --import`，否则 `load()` 静默返回 `null`，画面只剩纯色兜底。
+> 2. `project.godot` 的 `textures/canvas_textures/default_texture_filter` 必须是 `1`（Linear）；设成 `0`（Nearest）会把柔光底图切回硬像素台阶。
 
 ### 操作
 
@@ -763,6 +792,16 @@ CampusScene._ready()
 ---
 
 ## 20. 更新记录
+
+- **2026-12-12（gal 视觉化 + 启动器）**：
+  - **底图**：`tools/map_galstyle.py` 重写，加 `CROP` 裁掉测绘坐标数字，改「BICUBIC 放大 + 高斯 + 暖光 + 暗角」的柔光链，产出 `campus_gal.png`（2400×1600）。`project.godot` 全项目纹理过滤改 Linear。
+  - **玩家**：`tools/make_player_sprite.py` 新建，输出 42×58 描边立牌 `player_top.png`，替换原来的 `player.jpg` + 26×46 色块双绘制；碰撞体仍 26×46，位置下移 3px 对齐脚底。
+  - **HUD**：底板 `ColorRect` → 圆角 `Panel` + `StyleBoxFlat`（圆角 10、描边 26% 紫、8px 投影）；新增第 5 行「对话：章节 · 节点」，金色 15px，节点在跑时实时刷新。
+  - **对话框**：`DialogueBox.gd` 整体重写为 galgame 风格 —— 圆角 16 半透明底板 + 26px 姓名条 + 22px 正文（带投影）+ 圆角选项按钮（hover 高亮）+ 立绘改 `TextureRect` 自适应 430px 高。
+  - **相机首帧**：修 `_on_map_loaded()` 未初始化 `_world.position` 导致开局视野落在底图左上角外的问题（补 `_keep_player_in_view()` 与 `if not _cam_init` 分支内的立即对齐）。
+  - **占位装饰**：有真实底图时不再绘制 `get_decorations()` 的色块；`circle` 分支改 `Polygon2D` 28 边形近圆。
+  - **启动器**：新增 `启动星缘.exe`（`tools/launcher_win/Launcher.cs` 经 `csc` 编译，65 KB），`.lnk` 全部改指它。解决「目前无法访问 SmartScreen / 文件类型 @@FileType@@」反复弹窗。
+  - `--smoke` 复跑 PASS。
 
 - **2026-12-11**：Godot 4.7 工程骨架、8 个 autoload、数据驱动校园主场景、序章/章节/触发器链路、事件台词链路、F9 开发面板、README 初版。
 - **2026-12-11（运行验证）**：内置 Godot 4.7.2-stable；修 GDScript 编译错误（Variant 推断、缩进、RouteModule 残留、DebugPanel API）；修章节路径重复拼接；接校园俯视背景；面板默认隐藏 + F9 映射；加启动 bat。

@@ -6,8 +6,8 @@
 - `galgame/` — PyGame 原版源码与素材，**完整保留**，用于对照迁移。
 - `docs/` — 迁移过程文档。
 
-**直接双击 启动星缘.bat 即可运行游戏**（引擎已随项目内置于 \tools/Godot4.7.2/，无需安装 Godot）。
-- 图形版：启动星缘.bat　|　控制台排错版：启动星缘_调试.bat
+**直接双击 `启动星缘.exe` 即可运行游戏**（引擎已随项目内置于 `tools/Godot4.7.2/`，无需安装 Godot）。
+- 图形版：`启动星缘.exe`（或 `启动星缘.lnk`；桌面也有 `星缘.lnk`）　|　控制台排错版：`启动星缘_调试.bat`
 - 手动：\tools/Godot4.7.2/Godot_v4.7.2-stable_win64.exe --path Xingyuan 或用该引擎打开 Xingyuan/project.godot 后按 F5。
 - 操作：方向键移动、Shift 疾跑、B 状态书、**F9 开发工具面板**（默认隐藏，按 F9 呼出）、**F8 地图编辑器**、空格推进对话。F9 面板含存档/读档、像素地图重建与地图编辑保存/导出。
 
@@ -32,12 +32,13 @@
 
 | 方式 | 位置 |
 |---|---|
-| **双击快捷方式（推荐）** | 项目根 `启动星缘.lnk`，或桌面 `星缘.lnk` |
+| **双击启动器（首选）** | 项目根 `启动星缘.exe`，或 `启动星缘.lnk` / 桌面 `星缘.lnk` |
 | 双击批处理 | `启动星缘.bat`（图形）/ `启动星缘_调试.bat`（带控制台日志） |
 | 手动 | `tools\Godot4.7.2\Godot_v4.7.2-stable_win64.exe --path C:\Files\XingyuanProject\Xingyuan` |
 
 > 引擎本体在 `tools\Godot4.7.2\`（便携版，不用另外安装 Godot）。
-> 若双击 `.bat` 出现蓝色的「目前无法访问 SmartScreen」提示：那是 Windows 对无签名脚本的联网校验，不是报错。用 `.lnk` 快捷方式即可，或点提示里的「运行」。
+>
+> **关于「目前无法访问 SmartScreen / 文件类型 @@FileType@@」弹窗**：那是 Windows 对无签名 *脚本类型* 的联网校验（本机到微软校验服务的连接被重置，它只能让你手点），不是程序报错。`启动星缘.exe` 是用本机 `csc` 编译的原生启动器（无数字签名、无 Zone.Identifier），双击它**不会**被拦。源码在 `tools/launcher_win/Launcher.cs`，想重新编译见 `Xingyuan/README.md` §14。
 
 ## 本次更新（2026-12-12）
 
@@ -45,7 +46,9 @@
 
 **修复**：`Xingyuan/data/game/maps/campus_main.json` 的 `background_image` 从外机绝对路径 `C:/Users/seewo/Desktop/…jpg` 改为 `res://assets/images/campus_pixel.png`。
 
-**工具**：新增 `tools/gh_sync.py`（见下节）。
+**工具**：新增 `tools/gh_sync.py`（见下节）；新增 `启动星缘.exe` 原生启动器（`tools/launcher_win/Launcher.cs`，`csc` 编译，规避 SmartScreen 弹窗）。
+
+**视觉**：地图底图改为 galgame 柔光风格（`tools/map_galstyle.py` → `assets/images/campus_gal.png`，2400×1600，裁掉测绘坐标、BICUBIC 放大 + 高斯 + 暖光 + 暗角）；玩家改为 42×58 描边立牌 `assets/images/player_top.png`；HUD 与对话框全部圆角化（`StyleBoxFlat`）；修开局相机落在底图外的问题。详见 `Xingyuan/README.md` §14「视觉管线」。
 
 ## 推送到 GitHub
 
@@ -63,5 +66,5 @@ python tools/gh_sync.py
 
 - 凭据：`tools/gh_pat.txt`（PAT，账号 `wwwangby`，不入库）
 - 状态：`tools/remote_state.json`（记录 local_head / remote_head / tree）
-- 说明：`.gitignore` 里有 `tools/*`，所以 `gh_sync.py` 与 `gh_pat.txt` 都只存在于本地，不进仓库；clone 下来的人需要自己放一份 PAT 才能用这个脚本。
+- 说明：`.gitignore` 用「先 `tools/**` 全忽略，再逐个放行脚本」的白名单写法；`gh_sync.py`、`map_galstyle.py`、`make_player_sprite.py`、`launcher_win/` 会入库，`gh_pat.txt` 与 `remote_state.json` 永不入库。clone 下来的人需要自己放一份 PAT 才能用这个脚本。
 - 注意：API 提交的 commit 与本地 commit 的 SHA 不同（时间戳/编码归一化差异），但**树内容一致**；脚本以 tree 为同步判据，因此重复执行不会重复提交。

@@ -38,7 +38,31 @@ tools/godot_releases.json
 tools/godot_*.zip
 tools/*.zip
 # GitHub 登录/上传过程临时文件全部不入库
-tools/*
 # Python 编译缓存（galgame 原版保留，仅不入库）
 __pycache__/
 *.py[cod]
+
+# 但保留真正需要的工具脚本（构建/发布用）
+
+# ============ tools/ 收纳策略 ============
+# 原则：脚本与源码入库，引擎/大二进制/过程日志不入库。
+# ① 白名单：先忽略 tools 下一切，再逐个放行要保留的脚本
+tools/**
+!tools/map_galstyle.py
+!tools/map_pixelize.py
+!tools/make_player_sprite.py
+!tools/gh_sync.py
+!tools/use-git.ps1
+!tools/launcher_win/
+!tools/launcher_win/Launcher.cs
+!tools/launcher_win/xingyuan.ico
+# ② 黑名单：凭据与状态
+tools/gh_pat.txt
+tools/remote_state.json
+# ③ 引擎与安装包（体积大）
+tools/Godot4.7.2/
+tools/PortableGit/
+tools/PortableGit-*.exe
+tools/*.zip
+tools/*.7z
+tools/godot_part*.bin
