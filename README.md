@@ -30,4 +30,27 @@
 
 ## 本次更新（2026-12-12）
 
-新增 F8 地图编辑器（触发器/碰撞箱前端编辑）、存档/读档按钮、角色对话立绘（带回退）、玩家精灵、平滑相机（消除抖动）、橙红/蓝/黑白像素风地图 campus_pixel.png 与转换脚本 tools/map_pixelize.py。--smoke 自检 PASS。详见 Xingyuan/README.md 第 9 节。
+**文档**：`Xingyuan/README.md` 重写为完整开发文档（43700 字节 / 758 行 / 21 节）——世界观与序章+第一章全情节、六个核心谜面、8 位角色表、8 项数值与 IQ 双轨、双时钟与时段结算、状态/事件/线路/形态系统、三大标识符、全量数据协议与动作表、代码结构与信号图、存档格式、F9/F8 前端工具、**P0–P3 开发路线图**、10 项已知缺陷、加内容操作手册、PyGame 对照表、目录保留声明。
+
+**修复**：`Xingyuan/data/game/maps/campus_main.json` 的 `background_image` 从外机绝对路径 `C:/Users/seewo/Desktop/…jpg` 改为 `res://assets/images/campus_pixel.png`。
+
+**工具**：新增 `tools/gh_sync.py`（见下节）。
+
+## 推送到 GitHub
+
+本机到 `github.com:443` 的直连会被重置，`git push` 不可用；`api.github.com` 通。因此推送走 Git Data API：
+
+```powershell
+# 只看差异（不写远端）
+python tools/gh_sync.py --status
+
+# 同步本地 HEAD 的整棵树到远端 main（有差异才提交）
+python tools/gh_sync.py
+```
+
+脚本行为：读本地 `HEAD^{tree}` 与远端 `main` 的 tree 做 `ls-tree -r` 逐文件比对 → 差异文件走 `POST /git/blobs`（base64）→ `POST /git/trees`（base_tree 增量）→ `POST /git/commits`（沿用本地 commit message）→ `PATCH /git/refs/heads/main`。**树相同则判定已同步，不产生空提交。**
+
+- 凭据：`tools/gh_pat.txt`（PAT，账号 `wwwangby`，不入库）
+- 状态：`tools/remote_state.json`（记录 local_head / remote_head / tree）
+- 说明：`.gitignore` 里有 `tools/*`，所以 `gh_sync.py` 与 `gh_pat.txt` 都只存在于本地，不进仓库；clone 下来的人需要自己放一份 PAT 才能用这个脚本。
+- 注意：API 提交的 commit 与本地 commit 的 SHA 不同（时间戳/编码归一化差异），但**树内容一致**；脚本以 tree 为同步判据，因此重复执行不会重复提交。
