@@ -28,6 +28,7 @@ var _room_label: Label
 var _form_label: Label
 var _map_label: Label
 var _hint_label: Label
+var _controls_label: Label
 var _dialogue_box: CanvasLayer
 var _fired_events: Array = []
 var _smoke_dialogue_id := ""
@@ -92,23 +93,51 @@ func _build_world() -> void:
 	_player.add_child(body_rect)
 	_world.add_child(_player)
 
+func _style_hud_label(lb: Label, size: int) -> void:
+	lb.add_theme_font_size_override("font_size", size)
+	lb.add_theme_color_override("font_color", Color(0.97, 0.98, 1.0, 1.0))
+	lb.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.08, 1.0))
+	lb.add_theme_constant_override("outline_size", 5)
+
 func _build_hud() -> void:
 	var hud := CanvasLayer.new()
 	hud.layer = 10
 	add_child(hud)
+	var plate := ColorRect.new()
+	plate.name = "HudPlate"
+	plate.color = Color(0.04, 0.05, 0.09, 0.72)
+	plate.position = Vector2(12, 12)
+	plate.size = Vector2(452, 132)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(plate)
 	_room_label = Label.new()
 	_room_label.position = Vector2(24, 20)
 	hud.add_child(_room_label)
 	_form_label = Label.new()
-	_form_label.position = Vector2(24, 46)
+	_form_label.position = Vector2(24, 47)
 	hud.add_child(_form_label)
 	_map_label = Label.new()
-	_map_label.position = Vector2(24, 72)
+	_map_label.position = Vector2(24, 74)
 	hud.add_child(_map_label)
 	_hint_label = Label.new()
-	_hint_label.position = Vector2(24, 98)
+	_hint_label.position = Vector2(24, 103)
 	hud.add_child(_hint_label)
-	_hint_label.text = "方向键移动 · Shift 疾跑 · F9 开发工具"
+	for _lb in [_room_label, _form_label, _map_label]:
+		_style_hud_label(_lb, 18)
+	_style_hud_label(_hint_label, 15)
+	_hint_label.add_theme_color_override("font_color", Color(0.68, 0.80, 0.96, 1.0))
+	_hint_label.text = "WASD 移动 · Shift 疾跑 · B 状态书 · F9 开发面板 · F8 地图编辑"
+
+	_controls_label = Label.new()
+	_controls_label.name = "ControlsHint"
+	_controls_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_controls_label.position = Vector2(-438, 20)
+	_controls_label.size = Vector2(420, 24)
+	_controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_style_hud_label(_controls_label, 14)
+	_controls_label.add_theme_color_override("font_color", Color(0.80, 0.87, 0.98, 0.85))
+	_controls_label.text = "WASD 移动 · Shift 疾跑 · B 状态书 · F9 面板 · F8 编辑"
+	hud.add_child(_controls_label)
 	add_child(StatusBookScript.new())
 	_dialogue_box = DialogueBoxScript.new()
 	_dialogue_box.node_selected.connect(_on_story_node_selected)
@@ -128,8 +157,10 @@ func _build_hud() -> void:
 	_map_editor.name = "MapEditor"
 	_world.add_child(_map_editor)
 	_editor_hint = Label.new()
-	_editor_hint.position = Vector2(24, 128)
+	_editor_hint.position = Vector2(24, 152)
 	_editor_hint.visible = false
+	_style_hud_label(_editor_hint, 16)
+	_editor_hint.add_theme_color_override("font_color", Color(0.55, 0.95, 1.0, 1.0))
 	hud.add_child(_editor_hint)
 
 func _physics_process(delta: float) -> void:
@@ -188,7 +219,7 @@ func _on_map_loaded(_map_id: String, _map_data: Dictionary) -> void:
 	_player.global_position = MapManager.get_spawn()
 	_cam_init = false
 	_room_label.text = GameState.ui_text("current_area") + str(MapManager._dget(MapManager.current_map, "name", _map_id))
-	_map_label.text = "地图 " + current_map_id
+	_map_label.text = "地图 " + str(_map_id)
 
 func _rebuild_map_visuals() -> void:
 	for child in _collision_layer.get_children():
@@ -350,7 +381,6 @@ func _on_story_node_entered(node_id: String, node: Dictionary) -> void:
 
 func _on_story_finished(_chapter_id: String) -> void:
 	_dialogue_box.hide()
-	_hint_label.text = "方向键移动 · Shift 疾跑 · F9 开发工具"
 
 func _on_story_reloaded() -> void:
 	pass

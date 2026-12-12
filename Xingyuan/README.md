@@ -590,16 +590,29 @@ EventManager.event_fired ──────────► CampusScene._on_event
 
 ## 14. 运行
 
+**三种启动方式，任选一种：**
+
+| 方式 | 位置 | 说明 |
+|---|---|---|
+| 快捷方式 | 项目根 `启动星缘.lnk`、桌面 `星缘.lnk` | 双击即开，**不弹 SmartScreen**（走 `.lnk` → 直接 `CreateProcess`） |
+| 批处理 | `启动星缘.bat` | 纯 ASCII 内容 + GBK 编码，经 PowerShell `Start-Process` 拉起引擎，绕开 ShellExecute 的 SmartScreen 拦截 |
+| 手动 | 见下 | 排查用 |
+
 ```powershell
-# 图形版（推荐）
+# 图形版
 .\启动星缘.bat
 
-# 控制台排错
+# 控制台排错（完整 stdout/stderr，报错首选）
 .\启动星缘_调试.bat
 
-# 手动
+# 手动直调引擎
 & ".\tools\Godot4.7.2\Godot_v4.7.2-stable_win64.exe" --path "C:\Files\XingyuanProject\Xingyuan"
+
+# 无头自检（不开窗口，只跑 smoke 断言）
+& ".\tools\Godot4.7.2\Godot_v4.7.2-stable_win64_console.exe" --headless --path "C:\Files\XingyuanProject\Xingyuan" --smoke
 ```
+
+> **关于「目前无法访问 SmartScreen」弹窗**：那个蓝色窗口是 Windows 的 SmartScreen 对 `.bat`（脚本文件类型，无数字签名）的联网校验提示，不是程序错误。本机到 `github.com` / MS 校验服务的连接被重置，所以它连不上只能让你手点。现在已用两种方式规避：① 新增 `.lnk` 快捷方式（首选，直接调 exe）；② `.bat` 改为纯 ASCII + GBK 编码 + `Start-Process` 拉起，不再走 ShellExecute。若还想彻底关掉，可在「Windows 安全中心 → 应用和浏览器控制 → 基于声誉的保护」里关闭「检查应用和文件」。
 
 ### 操作
 
@@ -755,4 +768,5 @@ CampusScene._ready()
 - **2026-12-11（运行验证）**：内置 Godot 4.7.2-stable；修 GDScript 编译错误（Variant 推断、缩进、RouteModule 残留、DebugPanel API）；修章节路径重复拼接；接校园俯视背景；面板默认隐藏 + F9 映射；加启动 bat。
 - **2026-12-11（收尾）**：修 `--smoke` 文档错字（`run_smoke_test()` 首字母被换行吞掉）；`galgame/` 的 `__pycache__` 移出版本控制（物理保留）。
 - **2026-12-12**：存档/读档按钮接 F9 面板；角色立绘（缺失回退 `player.jpg`）；玩家 Sprite2D + 平滑相机；像素风 `campus_pixel.png` + `tools/map_pixelize.py`；F8 地图编辑器（触发器/碰撞箱差分编辑）；`--smoke` PASS。
+- **2026-12-12（启动与 HUD 修复）**：修 `启动星缘.bat` 中文乱码（原内容被存成 UTF-8 但 cmd 代码页 936，标题显示成 `鏄熺紭`）+ SmartScreen 拦截——改为纯 ASCII 内容、GBK 编码、`Start-Process` 拉起 exe；新增 `启动星缘.lnk`（项目根）与桌面 `星缘.lnk`，双击不弹 SmartScreen。HUD 重做：左上信息区加半透明底板 + 字体描边（原来直接压在亮色地图上看不清）；`地图` 行取错值的 bug 修复（`_on_map_loaded` 里用了尚未赋值的 `current_map_id`，显示为空）；操作提示移到右上角小字，不再被底部对话框遮挡；删掉重复的 hint 文案。
 - **2026-12-12（本次）**：按 `《星缘》故事线原案设计.md` + PyGame 版 README 重写本文件为**完整开发文档**——补世界观/剧情线/角色表/谜面约束、数值与 IQ 双轨、双时钟与时段结算、状态/事件/线路/形态系统、三大标识符、全量数据协议与动作表、代码结构与信号图、存档格式、前端工具、**P0–P3 开发路线图**、10 项已知缺陷、加内容手册、PyGame 对照表；修 `campus_main.json` 的 `background_image` 外机绝对路径 → `res://assets/images/campus_pixel.png`。
