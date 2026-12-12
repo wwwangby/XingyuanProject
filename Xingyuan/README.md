@@ -599,7 +599,7 @@ func delete_save() -> bool        # Storage.remove("save.json")
 
 **原则**：工具层只调公开接口（`GameState` / `TimeManager` / `StatusEffectManager` / `StoryManager` / `MapManager`），**不在工具里复制规则**。加规则只改单例。
 
-### 13.2 F8 地图编辑器 `scenes/ui/MapEditor.gd`（781 行）
+### 13.2 F8 地图编辑器 `scenes/ui/MapEditor.gd`（770 行）
 
 **一句话**：在游戏里直接框选地图区域，当场决定它是**碰撞箱**还是**触发器**，改完立刻能走。
 
@@ -682,7 +682,7 @@ selection_hint() -> String                               # HUD 提示文案
 
 两层都打印 `RESULT: PASS` / `FAIL`，失败退出码 1，可直接进 CI。
 
-### 13.5 F7 剧情节点编辑器 `scenes/ui/StoryEditor.gd`（643 行）
+### 13.5 F7 剧情节点编辑器 `scenes/ui/StoryEditor.gd`（679 行）
 
 **一句话**：不碰 JSON，在游戏里现编章节剧情、台词、选项和分支效果，存完立刻能跑。
 
@@ -754,7 +754,7 @@ func drop_overlay(graph_id: String) -> bool
 
 #### 快捷键与入口
 
-- `F7` 显隐（`StoryEditor._unhandled_input` 内处理，`layer = 19` 压在 HUD 之上）
+- `F7` 显隐（`StoryEditor._unhandled_input` 内处理，`layer = 60` 压在 HUD 与对话框之上）
 - F9 面板 → 「剧情编辑器 / Story Editor」→ 「编辑剧情节点（F7）」
 - F9 面板 → 「丢弃当前图的覆盖层」
 
@@ -854,6 +854,60 @@ PASS 输出：
 3. 右上角提示是否含「F9 面板 · F8 地图 · F7 剧情」三件套
 4. F7 左列是否 13 项（9 章节 + 4 对话图），中列是否列出起始节点，右列字段是否齐全
 5. F8 顶部提示条是否列出 `1/2 画笔 · 拖拽建框 · T 改判 · E 属性 · D 复制 · Del 删除 · Esc 取消`
+
+### 13.9 编辑器视觉层与层级约定
+
+两个编辑器刚做出来时是"能改数据但看不见"：F7 面板半透明、底下的地图和 HUD 全透上来，输入框默认边框在深色底上等于没有；F8 的顶部提示条与主 HUD 的按键条内容完全重复，屏幕上并排刷两行一模一样的字。这一节记录修法的**规则**，以后加 UI 照着办。
+
+#### 画布层级（CanvasLayer）
+
+| 层 | 谁 | 为什么是这个数 |
+|---|---|---|
+| 60 | `StoryEditor` | 剧情编辑器是**模态工作区**，编辑期间它就是屏幕的主角，不能有对话框压在它上面 |
+| 55 | `MapEditor._ui`（含属性面板 `AcceptDialog`） | 拖框时属性面板要能盖住 HUD 与对话框，否则改数值时被台词挡住 |
+| 50 | `DialogueBox` | 台词永远压在游戏画面之上 |
+| 40 | `StatusBook`（B 键） | |
+| 20 | `DebugPanel`（F9） | 开发面板不抢焦点，允许被对话框盖 |
+
+> 改层级前先想清楚"谁被谁盖住是合理的"。**模态编辑器 > 对话框 > 状态书 > 开发面板**，这条顺序不要乱调。
+
+#### 深色底板（`_root` 的 StyleBoxFlat）
+
+```gdscript
+var backdrop := StyleBoxFlat.new()
+backdrop.bg_color = Color(0.075, 0.075, 0.105, 0.985)   # 近乎不透明
+backdrop.set_corner_radius_all(14)
+backdrop.set_border_width_all(1)
+backdrop.border_color = Color(0.62, 0.72, 0.96, 0.35)
+backdrop.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+backdrop.shadow_size = 18
+backdrop.set_content_margin_all(16)
+_root.add_theme_stylebox_override("panel", backdrop)
+```
+
+不透明是关键：编辑器面板一旦半透明，底下的地图花纹会和表格线混在一起，读数字要费眼睛。外框留 24px（原 40px）边距，既不贴屏幕边，又给内容多留 32px 宽。
+
+#### 输入框补样式 `_style_input(c, tall)`
+
+Godot 默认主题的 `LineEdit` / `TextEdit` 在深色底上只有一条极淡的 1px 边框，实测**整片看起来是黑的，用户找不到哪里能输入**。统一补：
+
+| 状态 | `bg_color` | `border_color` | 其它 |
+|---|---|---|---|
+| normal | `(0.13, 0.14, 0.19)` | `(0.42, 0.48, 0.66, 0.55)` | 圆角 6、内边距 6、字色 `(0.95,0.96,1.0)` |
+| focus | `(0.16, 0.18, 0.24)` | `(0.55, 0.78, 1.0, 0.95)` | 蓝边一出现就知道光标在哪 |
+
+`tall=false` 时 `custom_minimum_size.y = 32`（单行），`tall=true` 时不改高度（多行文本框自己会撑开）。调用处集中在 `_build()` 末尾，新增输入框记得**加进那两个数组**，否则新控件会退回隐形边框。
+
+> 这条同样是通用规则：**任何深色面板上的输入控件都要显式给 `normal` + `focus` 两个 StyleBox**，别指望默认主题。
+
+#### HUD 提示去重
+
+F8 编辑中曾同时写 `_hint_label`（24,103 蓝）和 `_editor_hint`（24,178 青），两行文案一字不差。现在的约定是：
+
+- **编辑中**：`_hint_label.text = ""`，操作指令只由 `_editor_hint`（青色那行）承担
+- **退出编辑**：`_hint_label.text = "地图编辑已关闭"`，告诉用户刚才那套指令失效了
+
+一句话规则：**同一块屏幕上，同一句话只允许出现一次**；状态切换时旧提示必须被清掉或改写，不能留着变成噪音。
 
 ## 14. 运行
 
@@ -1111,6 +1165,14 @@ CampusScene._ready()
 
 ## 20. 更新记录
 
+- **2026-12-12（编辑器视觉层：模态底板 / 层级重排 / 输入框补样式 / HUD 去重）**：
+  - **`StoryEditor` 不透明底板**：`_root` 挂 `StyleBoxFlat`（`bg_color=(0.075,0.075,0.105,0.985)`、圆角 14、蓝边 `(0.62,0.72,0.96,0.35)`、`shadow_size=18`、内容边距 16），外框边距 40 → **24**。改前面板半透明，底下的地图花纹与表格线叠在一起，数字读不清。
+  - **新增 `StoryEditor._style_input(c, tall)`**：给 `_f_speaker/_f_portrait/_f_bg/_new_id/_f_text/_f_onenter` 补 `normal` + `focus` 两个 StyleBox（深底 + 聚焦蓝边 `(0.55,0.78,1.0,0.95)`）。改前 Godot 默认边框在深色底上几乎不可见，**整片看起来是黑的**，找不到能输入的位置。
+  - **层级重排**：`StoryEditor.layer` 19 → **60**（模态工作区，不能被 `DialogueBox`(50) 压住）；`MapEditor._ui.layer` 18 → **55**（拖框时属性面板要能盖住对话框）。层级顺序固化为 编辑器(60/55) > 对话框(50) > 状态书(40) > 开发面板(20)。
+  - **修 HUD 重复刷屏**：F8 编辑中原来同时写 `_hint_label`(24,103) 与 `_editor_hint`(24,178)，两行文案一字不差。现在编辑中 `_hint_label` 留空，指令只由青色 `_editor_hint` 承担；退出编辑时改写为「地图编辑已关闭」。规则：同一块屏幕同一句话只出现一次。
+  - **新增 README §13.9「编辑器视觉层与层级约定」**：把层级表、底板参数、`_style_input` 配色表、HUD 去重约定写成可复用的规则，以后加 UI 照着办。
+  - **行数同步**：§13.2 `MapEditor.gd` 781 → 770 行；§13.5 `StoryEditor.gd` 643 → 679 行；§13.5 快捷键条的 `layer = 19` → `layer = 60`。
+  - **验收**：`--editor-smoke` 输出 `[EDITOR] RESULT: PASS`（rect_ok / convert_ok / select_ok / map_save_ok / story_save_ok / overlay_applied / overlay_dropped 全 true）；三张截图（`shot_campus.png` / `shot_story_editor.png` / `shot_map_editor.png`）逐张核对通过。
 - **2026-12-12（截图自检通道 `--shot` / `--shot-editors`）**：
   - **新增 `CampusScene.run_shot()`**：主场景渲染若干帧后 `get_viewport().get_texture().get_image().save_png()` 落到 `tools/shot_campus.png`，用于验证底图/HUD/对话框首帧的实际观感。
   - **新增 `CampusScene.run_editor_shot()` + `_save_shot(file_name)`**：自动开 F7 存一张、关 F7 开 F8 再存一张，一次跑出 `shot_story_editor.png` / `shot_map_editor.png`。CLI 入口 `--shot-editors`。

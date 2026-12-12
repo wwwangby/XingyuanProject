@@ -535,7 +535,11 @@ func _on_request_editor_toggle() -> void:
 	_editor_hint.visible = _map_editor.is_active()
 	_editor_hint.text = "地图编辑中（" + _map_editor.get_mode_name() + "）· 1/2 画笔 · 左键拖拽新建 / 点选拖动已有 · T 改判类型 · E 属性 · D 复制 · Del 删除 · F8 退出"
 	_sel_hint.visible = _map_editor.is_active()
-	_hint_label.text = _editor_hint.text
+	# 编辑中 _hint_label 留空：编辑指令已经在 _editor_hint（青色那行）里，别重复刷屏
+	if _map_editor.is_active():
+		_hint_label.text = ""
+	else:
+		_hint_label.text = "地图编辑已关闭"
 
 
 func _on_request_map_save() -> void:

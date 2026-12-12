@@ -38,7 +38,7 @@ var _new_is_chapter: CheckBox
 
 
 func _ready() -> void:
-	layer = 19
+	layer = 60   # 高于 DialogueBox(50)：编辑器是模态工作区，不能被对话框盖住
 	_build()
 	set_active(false)
 
@@ -46,10 +46,20 @@ func _ready() -> void:
 func _build() -> void:
 	_root = PanelContainer.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.offset_left = 40
-	_root.offset_top = 40
-	_root.offset_right = -40
-	_root.offset_bottom = -40
+	_root.offset_left = 24
+	_root.offset_top = 24
+	_root.offset_right = -24
+	_root.offset_bottom = -24
+	# 不透明底板：编辑器是模态工作区，不该透出下面的地图与 HUD
+	var backdrop := StyleBoxFlat.new()
+	backdrop.bg_color = Color(0.075, 0.075, 0.105, 0.985)
+	backdrop.set_corner_radius_all(14)
+	backdrop.set_border_width_all(1)
+	backdrop.border_color = Color(0.62, 0.72, 0.96, 0.35)
+	backdrop.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+	backdrop.shadow_size = 18
+	backdrop.set_content_margin_all(16)
+	_root.add_theme_stylebox_override("panel", backdrop)
 	add_child(_root)
 
 	var outer := VBoxContainer.new()
@@ -217,7 +227,35 @@ func _build() -> void:
 	_new_is_chapter.text = "作为章节（勾选）／对话图（不勾）"
 	_new_is_chapter.button_pressed = true
 	nv.add_child(_new_is_chapter)
+	# 统一输入框外观（深色底板上默认边框不可见）
+	for c in [_f_speaker, _f_portrait, _f_bg, _new_id]:
+		_style_input(c)
+	for c in [_f_text, _f_onenter]:
+		_style_input(c, true)
 	_new_dialog.confirmed.connect(_on_new_graph_confirmed)
+
+
+func _style_input(c: Control, tall: bool = false) -> void:
+	# 深色底板上 LineEdit/TextEdit 默认边框几乎看不见，手动补一层
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.13, 0.14, 0.19, 1.0)
+	normal.set_corner_radius_all(6)
+	normal.set_border_width_all(1)
+	normal.border_color = Color(0.42, 0.48, 0.66, 0.55)
+	normal.set_content_margin_all(6)
+	var focus := normal.duplicate() as StyleBoxFlat
+	focus.border_color = Color(0.55, 0.78, 1.0, 0.95)
+	focus.bg_color = Color(0.16, 0.18, 0.24, 1.0)
+	if c is LineEdit:
+		c.add_theme_stylebox_override("normal", normal)
+		c.add_theme_stylebox_override("focus", focus)
+		c.add_theme_color_override("font_color", Color(0.95, 0.96, 1.0, 1.0))
+		c.add_theme_color_override("font_placeholder_color", Color(0.62, 0.66, 0.78, 0.9))
+		c.custom_minimum_size.y = 30 if not tall else 64
+	elif c is TextEdit:
+		c.add_theme_stylebox_override("normal", normal)
+		c.add_theme_stylebox_override("focus", focus)
+		c.add_theme_color_override("font_color", Color(0.95, 0.96, 1.0, 1.0))
 
 
 func _mk_label(text: String) -> Label:

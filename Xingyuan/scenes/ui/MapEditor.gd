@@ -69,7 +69,7 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	_ui = CanvasLayer.new()
-	_ui.layer = 18
+	_ui.layer = 55   # 高于 DialogueBox(50)，属性面板不被对话框遮住
 	add_child(_ui)
 
 	_props = AcceptDialog.new()
