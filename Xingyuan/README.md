@@ -28,7 +28,7 @@
 .\tools\Godot4.7.2\Godot_v4.7.2-stable_win64_console.exe --headless --path Xingyuan -- --map-smoke
 ```
 
-**游戏内按键：** `WASD/方向键` 移动 · `Shift` 疾跑 · `F` 与脚下触发器交互 · `B` 状态书 · `F9` 开发面板 · `F8` 地图编辑器 · `F7` 剧情编辑器 · `空格/回车/鼠标` 推进对话。
+**游戏内按键：** `WASD/方向键` 移动 · `Shift` 疾跑 · `F` 与脚下触发器交互 · `Tab` 星缘手账 · `M` 校园小地图 · `C` 星脑快捷面板（需解锁）· `B` 状态书 · `F9` 开发面板 · `F8` 地图编辑器 · `F7` 剧情编辑器 · `空格/回车/鼠标` 推进对话。
 
 > 引擎已内置在 `tools/Godot4.7.2/`（便携版，未入 Git）。clone 后若该目录为空，下载 Godot 4.7.2 Windows 64 位放进去，或直接用已装 Godot 打开 `Xingyuan/project.godot` 按 `F5`。
 
@@ -119,7 +119,7 @@ $G = ".\tools\Godot4.7.2\Godot_v4.7.2-stable_win64_console.exe"
 # 2) 编辑器链路：拖框 → 改判 → 保存 → 剧情节点 → 覆盖层
 & $G --headless --path Xingyuan -- --editor-smoke
 
-# 3) 地图交互链路：碰撞体数量 → 触发器提示 → 按 F 触发章节
+# 3) 地图完整玩法：真实撞墙 → 新手任务 → 各地图传送 → 自我介绍 → 小游戏入口
 & $G --headless --path Xingyuan -- --map-smoke
 
 # 4) 小游戏玩法层：7 种玩法逐个跑到结算
@@ -280,6 +280,14 @@ $G = ".\tools\Godot4.7.2\Godot_v4.7.2-stable_win64_console.exe"
 ### 5.6 背包 / 星脑
 
 4 格背包（两个衣兜 + 两个裤兜）；`items.json` 有 `bread`（+15 饱食）、`bandage`（+10 HP）数据，**使用 UI 与 4 格背包界面待做**。
+`stats_enable` 会写入持久化 flag `stats_enabled`，解锁右上角**星脑快捷面板**（`C` 开关）：HP / 体力 / 精神 / 饱食 / IQ / 星之力 / 智力 / 魅力 / 声誉 / 动员度实时刷新；完整角色与状态仍在 `B` 状态书。
+
+### 5.7 星缘手账 / 小地图 / 世界标记
+
+- **星缘手账（`Tab`）**：读取 `data/game/quests.json`，展示当前任务、下一步提示和逐项完成状态。当前新手链是「志愿者 → 学生身份牌 → 主教学楼 → 101 教室 → 自我介绍」五步；完成条件只读 `GameState.flags`，因此随存档恢复。
+- **校园小地图（`M`）**：把当前地图等比缩放，标出碰撞墙、门（橙点）、NPC/对话点（蓝点）、玩家（白点）与任务目标（黄菱形）。对话时自动隐藏。
+- **世界空间标记**：靠近门/NPC 时显示对应颜色的小菱形；当前可交互对象有脉冲圆环和浮动的 `F` 徽章；任务目标有金色星标。顶部中央的手账摘要还会给出方向与粗略距离。
+- 任务、地图访问和章节结束都会写 flag：`visited:<map_id>`、`chapter:<chapter_id>`。一次性触发器的活动状态也写入 `trigger_active:<map_id>:<trigger_id>`，读档后不会复活。
 
 ---
 
@@ -353,7 +361,7 @@ $G = ".\tools\Godot4.7.2\Godot_v4.7.2-stable_win64_console.exe"
 
 两类都只是「一组 actions」的不同语义，底层执行器完全一样（`MapManager.apply_actions()` → `StoryManager` / `CampusScene._on_map_action()`）。想加新玩法，只需给触发器挂新的 action。
 
-**现成例子（走廊 → 教室）：** `data/game/maps/main_building.json` 的 `enter_classroom_101`（`rect [300,220,160,64]`，`kind:"door"`，动作 `classroom → map:classroom_main`）。玩家在主教学楼走廊走到 101 门前，底部出现「按 F 传送 · 进入 101 教室」，按 F 即载入 `classroom_main`。反向 `exit_to_campus` 用 `map → campus_main` + `spawn [1040,660]` 回校园。
+**现成例子（校园 → 走廊 → 教室）：** 校园 `door_main_building` 在正门前按 F 进入 `main_building`；走廊 `enter_classroom_101`（`rect [300,220,160,64]`，`kind:"door"`）再按 F 进入 `classroom_main`。教室后门、走廊出口、实验楼入口、二楼楼梯均已接通；跨地图动作后的 `spawn` 会覆盖目标地图默认出生点，确保返回时落在对应门口。
 
 ### 6.4 F8 地图编辑器：鼠标拖拽画碰撞箱 / 触发器
 
@@ -400,7 +408,7 @@ $G = ".\tools\Godot4.7.2\Godot_v4.7.2-stable_win64_console.exe"
 
 ### 6.6 交互自检
 
-`--map-smoke` 会断言三件事：`collision_boxes` 数量 == 生成的 `StaticBody2D` 数量；站进 `trig_greeting_gate` 后底部提示出现且含「按 F」；调用 `_try_interact()` 后 `StoryManager.current_id == "greeting_gate"`。三者全过打印 `[MAP] RESULT: PASS`。
+`--map-smoke` 已升级为完整玩法回归：除了检查 `StaticBody2D` 数量，还会**真正驱动玩家向墙移动并断言无法穿过**；随后自动完成志愿者与身份牌交互、进入教学楼和教室、走完自我介绍及一个选项分支、从教室/图书馆/实验楼返回，并验证各地图自定义出生点。最后通过地图上的 `trig_catch_minigame` 启动并关闭小游戏。任一环节失败打印 `[MAP] RESULT: FAIL` 且退出码为 1。
 
 ---
 
@@ -408,7 +416,7 @@ $G = ".\tools\Godot4.7.2\Godot_v4.7.2-stable_win64_console.exe"
 
 ```
 Xingyuan/
-├── project.godot                # 1280x720 / canvas_items / keep / gl_compatibility / 8 autoload
+├── project.godot                # 1280x720 / canvas_items / keep / gl_compatibility / 10 autoload
 ├── assets/
 │   ├── fonts/simkai.ttf         # 楷体，中文 UI
 │   └── images/                  # campus_restyle.png（主校园底图）、player_top.png、YYDS.png、player.jpg…
@@ -419,7 +427,8 @@ Xingyuan/
 │   ├── StatusEffectManager.gd   # 状态计时 + 时段结算 + 强制睡/点名
 │   ├── EventManager.gd          # 四时机扫描 events.json，13 种条件，priority 排序
 │   ├── StoryManager.gd          # 节点图运行时：章节/节点/选项/effects/actions
-│   ├── MapManager.gd            # 地图运行时：碰撞盒/装饰/触发器/动作分发
+│   ├── MapManager.gd            # 地图运行时：碰撞盒/装饰/触发器/动作分发/触发状态持久化
+│   ├── QuestManager.gd          # 数据驱动任务：当前步骤、完成数、目标地图与坐标
 │   ├── SaveManager.gd           # 单档存档（GameState + Time + Events + Status）
 │   └── Storage.gd               # 存储层：user:// 不可写时回落项目内 user_data
 ├── scenes/
@@ -432,6 +441,10 @@ Xingyuan/
 │       ├── DebugPanel.gd        # F9 前端开发工具面板
 │       ├── MapEditor.gd         # F8 触发器/碰撞箱编辑器（差分保存）
 │       ├── StoryEditor.gd       # F7 剧情节点编辑器
+│       ├── Journal.gd           # Tab 星缘手账：任务进度与当前目标
+│       ├── Minimap.gd           # M 等比小地图：墙体/触发器/玩家/目标
+│       ├── StatsHud.gd          # C 星脑快捷面板（stats_enable 解锁）
+│       ├── WorldMarkers.gd      # 世界内门/NPC 标记、F 徽章与任务星标
 │       └── StatusBook.gd        # B 状态书
 ├── tools/
 │   ├── minigame_smoke.gd        # 玩法层自检
@@ -440,8 +453,9 @@ Xingyuan/
     ├── game/                    # Godot 版内容图
     │   ├── registry.json        # 5 地图 / 9 章节 / 7 小游戏 注册表
     │   ├── maps/*.json          # campus_main / main_building / main_building_2f / science_building / classroom_main
-    │   ├── chapters/*.json      # 9 个章节
-    │   ├── dialogues/*.json     # 4 个节点图对话
+    │   ├── chapters/*.json      # 9 个章节（自我介绍已扩成多节点三分支）
+    │   ├── dialogues/*.json     # 7 个节点图对话
+    │   ├── quests.json          # 新手任务链：步骤、目标地图/坐标、完成 flag
     │   └── map_config.json      # PyGame 版旧地图兼容配置
     ├── dialogues/xingqi_common.json
     └── *.json                   # characters / events / routes / status_effects / items /
@@ -508,11 +522,11 @@ EventManager.event_fired ──────────► CampusScene._on_event
 
 | 地图 | 尺寸 | 碰撞箱 | 触发器 | 备注 |
 |---|---|---|---|---|
-| `campus_main` | 2400×1600 | 19 | 11 | 主校园；7 个小游戏入口、星芷、`start_class_selfintroduce`、边界墙 |
-| `main_building` | 1280×720 | 4 | 5 | 教学楼走廊：出口、图书管理员、学生会、101/102 教室门（`kind:door` → 教室） |
-| `main_building_2f` | 1280×720 | 6 | 6 | 二楼：书架×3、阅览桌、图书管理员 |
-| `science_building` | 1280×720 | 8 | 2 | 实验楼：出口、研究员；`interior` 外框 4 段 + 庭院 4 段 |
-| `classroom_main` | 1280×720 | 8 | 3 | 101 教室：陈/林/徐三位同学（课桌即碰撞箱） |
+| `campus_main` | 2400×1600 | 19 | 14 | 主校园；教学楼/实验楼入口、公告栏、星芷、7 个小游戏入口、边界墙 |
+| `main_building` | 1280×720 | 8 | 6 | 教学楼走廊：校园出口、二楼楼梯、图书管理员、学生会、101/102 教室门 |
+| `main_building_2f` | 1280×720 | 10 | 6 | 二楼：下一楼楼梯、书架×3、阅览桌、图书管理员；外墙闭合 |
+| `science_building` | 1280×720 | 8 | 2 | 实验楼：校园出口、研究员；`interior` 外框 4 段 + 庭院 4 段 |
+| `classroom_main` | 1280×720 | 12 | 5 | 101 教室：陈/林/徐三位同学、讲台自我介绍、返回走廊出口 |
 
 ### 9.3 章节 JSON `data/game/chapters/*.json`
 
@@ -527,8 +541,7 @@ EventManager.event_fired ──────────► CampusScene._on_event
     "n1": {
       "speaker": "旁白", "portrait": null, "background": "bg/school_gate",
       "bgm": null, "cg": null, "text": "……", "next": "n2",
-      "on_enter": [ { "type": "stats_enable" },
-                    { "type": "stat", "op": "set", "stat": "hp", "value": 100 } ]
+      "on_enter": [ { "type": "stat", "op": "set", "stat": "hp", "value": 100 } ]
     },
     "choice": {
       "speaker": "旁白", "text": "……",
@@ -556,7 +569,7 @@ EventManager.event_fired ──────────► CampusScene._on_event
 | `spawn` / `spawn_at` | 设下次出生点 | `value=[x,y]` | 场景 |
 | `move` | 就地传送 | `value=[x,y]` | 场景 |
 | `stat` | 改数值 | `op=add/set/max/reset`, `stat`, `value` | StoryManager |
-| `stats_enable` | 解锁数值面板 | — | StoryManager（标记用） |
+| `stats_enable` | 解锁星脑快捷面板 | — | StoryManager 写 `stats_enabled=true` |
 | `flag` / `set_flag` | 写分支 | `key`/`flag`, `value` | StoryManager |
 | `add_affection` / `add_trust` | 改好感/信任 | `char`, `value` | StoryManager |
 | `add_stat` / `add_iq` | 改数值/加 IQ | `stat`/`source`, `value` | StoryManager |
@@ -571,7 +584,7 @@ EventManager.event_fired ──────────► CampusScene._on_event
 
 ### 9.5 对话图 JSON `data/game/dialogues/*.json`
 
-结构同章节（`start_node` + `nodes`），但**没有 `next`**，只作为「事件台词 / 地图闲聊」被 `StoryManager.play_graph()` 唤起。现有：`librarian` / `greeting` / `council_member` / `researcher`。
+结构同章节（`start_node` + `nodes`），但**没有 `next`**，只作为「事件台词 / 地图闲聊」被 `StoryManager.play_graph()` 唤起。现有：`librarian` / `greeting` / `council_member` / `researcher` / `campus_notice` / `locked_door` / `xingzhi_first`。
 
 ### 9.6 事件台词 `data/dialogues/xingqi_common.json`
 
@@ -598,6 +611,7 @@ EventManager.event_fired ──────────► CampusScene._on_event
 | `questions.json` | 3 难度题库 | **题库全空**（quiz 用内置 8 题兜底） |
 | `lore_notes.json` | 前日谈·鸽子家族 | `pages` 空 |
 | `ui_text.json` | 全部 UI 文案 + 数值标签 | 已接 |
+| `game/quests.json` | 新手任务五步、目标地图/坐标、完成 flag | 已接 Tab 手账 / 小地图 / 世界标记 |
 
 ---
 
@@ -632,11 +646,16 @@ EventManager.event_fired ──────────► CampusScene._on_event
 
 不碰 JSON，在游戏里现编章节/台词/选项/分支效果，存完立刻能跑。可编辑 `speaker / portrait / background / text / next / options / effects`；保存写 `story_edits/<graph_id>.json` 覆盖层，可「写回 res://」转正。
 
-### 11.4 截图自检
+### 11.4 玩家侧前端
+
+`Journal.gd` / `Minimap.gd` / `StatsHud.gd` / `WorldMarkers.gd` 只读公开运行时状态，不复制任务规则。新增任务步骤只改 `quests.json`；新增地图后，小地图会自动按 `world_size / collision_boxes / triggers` 绘制，无需为每张图写 UI 代码。
+
+### 11.5 截图自检
 
 ```powershell
 & $G --path Xingyuan -- --shot            # 主场景一张 → tools/shot_campus.png
 & $G --path Xingyuan -- --shot-editors    # 两个编辑器各一张
+& $G --path Xingyuan -- --shot-world      # 校园 / 走廊 / 手账 / 教室四张
 ```
 
 ---
@@ -645,17 +664,18 @@ EventManager.event_fired ──────────► CampusScene._on_event
 
 ### P0 · 补完第一章可玩闭环
 1. **开场动画 + 标题页**：厂牌/提示渐显渐隐 → logo+背景+BGM → 「按任意键继续」→ 新游戏/读档/设置/退出。
-2. **`start_class_selfintroduce` 写实**：从一句占位扩成 10+ 节点含选项（一班四人登场、自我介绍、星琪颤抖抬头）。
-3. **`prologue.json` 改用真实设定**：现在偏通用模板，应重写为原案序章（白鸽送信、废墟、保安、黄白黑校门）。
-4. **补角色建档**：星然、穆老师、小白。
-5. **校园 → 教学楼/实验楼入口触发器**：目前 `campus_main` 有 `door_swim-pool` / `星芷` 两个 `actions` 为空的占位触发器；用 F8 编辑器补 `map → main_building` / `science_building` 的**传送触发器**，打通「校园 → 走廊 → 教室」。
+2. **`prologue.json` 改用真实设定**：现在偏通用模板，应重写为原案序章（白鸽送信、废墟、保安、黄白黑校门）。
+3. **补角色建档**：星然、穆老师、小白。
+4. **继续第一章后续**：宿舍星洲夜谈、白鸽啄晕、医务室、星脑正式觉醒与天台《星缘》。
+5. ~~**自我介绍写实**~~ ✅ 已扩成多节点章节：星然/星琪/星颖登场、三种自我介绍选择、星琪听到“星洋”后的反应。
+6. ~~**校园 / 教学楼 / 实验楼 / 教室 / 图书馆互通**~~ ✅ 全部使用 F 触发器，出生点与出口已回归验证。
 
 ### P1 · 系统接完
-6. 小游戏「失败补一次机会」流程 + 专属 BGM/音效。
-7. **数值面板 UI**：`stats_enable` 目前 no-op，`C` 键面板需实做（右上角、图标+数值）。
-8. **战斗**：`skills.json` 与 `battle` 小游戏对接（星颖赤瞳 = 高亮弱点）。
-9. **物品/背包 UI**：4 格背包 + 使用。
-10. **线路模块**：8 个 `RouteXxx` 派生自 `RouteModule.gd`，按 `unlock_affection=60` 解锁，联动 `campus_forms`。
+7. 小游戏「失败补一次机会」流程 + 专属 BGM/音效。
+8. ~~**星脑快捷面板**~~ ✅ `stats_enable` 已接 `stats_enabled`，`C` 可开关实时数值面板。
+9. **战斗**：`skills.json` 与 `battle` 小游戏对接（星颖赤瞳 = 高亮弱点）。
+10. **物品/背包 UI**：4 格背包 + 使用。
+11. **线路模块**：8 个 `RouteXxx` 派生自 `RouteModule.gd`，按 `unlock_affection=60` 解锁，联动 `campus_forms`。
 
 ### P2 · 内容量产
 11. 第一章全流程逐段落地（志愿者 → 女寝 → 游/企孙楼 → 食堂 → 厕所黄毛 → 实验楼机房 → 东操焊棒 → 广告墙 → 一班自我介绍 → 宿舍星洲夜谈 → 白鸽啄晕 → 医务室 → 星脑觉醒 → 数学课刷 IQ → 天台星琪 → 教室密谈 → 二班巡礼 → 星然画晚霞 → 午休情报 → 星芷门 → 鸽子家族 & 小白）。
@@ -680,6 +700,11 @@ EventManager.event_fired ──────────► CampusScene._on_event
 | `CampusScene.gd` / `MapManager.gd` | 触发器「走进区域自动触发」，一次性触发器在**未按 F 时就被冻结** | 改为「踩到 → 底部提示 → 按 F 交互」；新增 `MapManager.get_triggers_at()`（只查不改），F 触发后才冻结 |
 | `CampusScene.gd` | `map_edits` 覆盖层在可视重建之后才合入，编辑后的墙/触发器不立即生效 | `load_map()` 先 `bind_map()`（合差分）再 `_rebuild_map_visuals()`；保存后也重建 |
 | `CampusScene.gd` | 自检会往 `map_edits` 写污染数据 | `--editor-smoke` 结束后删除临时编辑文件 |
+| `CampusScene.gd` | 室内错误使用校园室外底图，且 BackgroundImage 切图后残留 | 新增 `_scenery_layer` 统一清理；`interior` 数据生成地板、墙、庭院、门和家具 |
+| `CampusScene.gd` | 地图里的 `minigame` 动作仍显示占位，场景队列也没有真正延迟 | 动作统一入队，帧末调用 `start_minigame()`；`spawn` 支持跨地图落点 |
+| `MapManager.gd` / `StoryManager.gd` | 一次性触发器和星脑解锁状态不随存档保存 | `trigger_active:*` 与 `stats_enabled` 纳入 GameState.flags |
+| `campus_main.json` 等 5 张图 | 缺建筑入口、教室出口、二楼楼梯与室内外墙 | 全地图互通；外墙补齐，实际撞墙断言通过 |
+| `start_class_selfintroduce.json` | 只有一句占位 | 多节点剧情 + 三选择分支 + 星琪反应，纳入新手任务 |
 | `data/game/maps/science_building.json` | `collision_boxes: []` 可穿墙 | 生成 8 个碰撞箱（外框 4 + 庭院 4） |
 | `data/game/maps/main_building_2f.json` | 未在 `registry.json` 登记 | 已登记 + F9 直达 |
 | 数据/小游戏多处 | `wisdom/charisma` 未定义、librarian `"null"` 字符串、greeting 断句、缩进错位、bird 索引漂移、quiz 卡死等 | 见历史提交；7 小游戏双层自检 PASS |
@@ -687,12 +712,9 @@ EventManager.event_fired ──────────► CampusScene._on_event
 ### 13.2 仍待修
 | 位置 | 问题 | 影响 |
 |---|---|---|
-| `campus_main.json` | `door_swim-pool` / `星芷` 的 `actions` 为空 | 走过去什么都不发生（星芷应是「好感 10 开门」钩子） |
-| `campus_main.json` | 缺「校园 → 主教学楼 / 实验楼」入口触发器 | 只能靠 F9 面板切图进楼；应用 F8 补传送触发器 |
-| `chapters/start_class_selfintroduce.json` | 只有一句占位 | 第一章主线断点 |
+| `campus_main.json` | 星芷教室仍是首次见面短对话 | 「好感 10 开门」的条件门与后续解题剧情待做 |
 | `characters.json` | 缺星然/穆老师/小白；`xingjing` 误写「星境」（应为**星镜**） | 主要角色无法走好感 |
 | `questions.json` | 三难度题库全空 | quiz 不可配置 |
-| `StoryManager._apply_effects` | `stats_enable` 是 `pass` | 数值面板「解锁」状态无处记录（宜加 flag） |
 | `MapEditor.gd` | `actions` 只能手写 JSON，无可视化 action 编辑行 | 建完框还要改文件，闭环差一步 |
 | `StoryEditor.gd` | 选项 `next` 只能手填 id（无下拉） | 手滑写错静默收尾 |
 | `Storage.gd` | `migrate()` 需手动调用 | 老档换目录要手动搬 |
@@ -711,6 +733,11 @@ EventManager.event_fired ──────────► CampusScene._on_event
 1. 写 `chapters/xxx.json`（`start_node` + `nodes` + `options` + `effects` + `on_enter`）；
 2. `registry.json` 的 `chapters` 加一行；`next` 写 `"map:xxx"` 可无缝回地图；
 3. 触发器里 `{ "type": "chapter", "id": "chapter:xxx" }`。
+
+### 新增一个任务步骤
+1. 在 `data/game/quests.json` 的 `steps` 追加 `id / text / hint / map / target / flag`；
+2. 让对应触发器、地图访问或章节结束写入同名 flag；`QuestManager` 会自动推进手账、顶部方向、小地图和世界星标；
+3. 用 `--map-smoke` 跑完整链，确认目标坐标能到达且不被碰撞箱盖住。
 
 ### 新增一个事件
 1. `events.json` 加一条（`scene` / `conditions` / `variants` / `priority` / `once`）；
@@ -746,7 +773,7 @@ EventManager.event_fired ──────────► CampusScene._on_event
 | `scenes/minigame_scene.py` | `MinigameLayer.gd` | 7 种玩法已移植 + 双层自检 |
 | `config_editor.py` | `MapEditor.gd`（F8） | 差分保存，不覆盖原文件 |
 
-**原版有、Godot 版还没有**：开场动画、标题页、对话自动/快进/快退/跳过（ESC）、上一/下一选项按钮、10 槽存档、时段光照、`C` 数值面板、BGM 播放。
+**原版有、Godot 版还没有**：开场动画、标题页、对话自动/快进/快退/跳过（ESC）、上一/下一选项按钮、10 槽存档、时段光照、BGM 播放。
 
 ---
 
@@ -761,6 +788,15 @@ EventManager.event_fired ──────────► CampusScene._on_event
 ---
 
 ## 17. 更新记录
+
+- **2026-12-14（自主扩展：可逛校园 + 新手任务 + 玩家前端）**：
+  - **地图闭环**：新增校园→主教学楼/实验楼入口、走廊→101 教室、教室→走廊、一楼↔二楼图书馆；修正各地图返回出生点。
+  - **程序化室内**：`interior` 生成地板、砖缝、庭院、墙体、门和木质家具；不再把室外底图拉伸进教室。所有室内外墙补齐，真实物理撞墙断言通过。
+  - **星缘手账**：新增 `QuestManager.gd + quests.json + Journal.gd`，五步新手链由 flag 驱动；地图访问、章节完成和一次性触发器状态均可随存档恢复。
+  - **玩家前端**：新增 `M` 小地图、`C` 星脑快捷面板、世界内交互菱形/脉冲 F 徽章/任务星标，以及顶部方向与距离提示。
+  - **剧情与探索内容**：自我介绍扩成多节点三选择章节；新增公告栏分班名单、游泳馆权限门禁、星芷首次见面三个对话图。
+  - **机制修复**：地图 `minigame` 动作不再占位；场景切换真正延迟到帧末；`stats_enable` 正式解锁 C 面板；界面打开时停止地图移动。
+  - **回归**：`--map-smoke` 覆盖完整新手链、真实撞墙、全部传送与剧情、小游戏入口；五套自检全 PASS，`--shot-world` 输出四张视觉验收图。
 
 - **2026-12-14（碰撞箱与触发器落到玩法层）**：
   - **碰撞箱真实阻挡**：`CampusScene._add_collision_body()` 把每个 `collision_boxes` 的 `[x,y,w,h]` 建成 `StaticBody2D + CollisionShape2D`；玩家 `CharacterBody2D.move_and_slide()` 不再穿墙（此前只画色块、可直接穿过）。

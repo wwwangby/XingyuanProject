@@ -1,0 +1,48 @@
+{
+  "id": "campus_arrival",
+  "title": "第一章 · 陌生的校园",
+  "summary": "拿到学生卡只是开始。跟着手账熟悉校园，在一班完成第一次自我介绍。",
+  "complete_text": "手账暂告段落 · 自由探索校园，寻找七颗星的线索",
+  "steps": [
+    {
+      "id": "meet_volunteer",
+      "text": "向校门附近的热心志愿者报到",
+      "hint": "靠近青色人物标记，按 F 对话。他会告诉你学生卡上的秘密。",
+      "map": "campus_main",
+      "target": [624, 192],
+      "flag": "triggered:trig_greeting_gate"
+    },
+    {
+      "id": "activate_student_card",
+      "text": "调查学生身份牌，唤醒星脑数值",
+      "hint": "前往身份牌所在位置并按 F。解锁后可按 C 查看快捷数值。",
+      "map": "campus_main",
+      "target": [700, 540],
+      "flag": "triggered:trig_enable_stats"
+    },
+    {
+      "id": "enter_main_building",
+      "text": "从正门进入主教学楼",
+      "hint": "前往校园中央的 L 形教学楼，在正门前按 F 传送。",
+      "map": "campus_main",
+      "target": [1170, 1045],
+      "flag": "visited:main_building"
+    },
+    {
+      "id": "enter_classroom",
+      "text": "在走廊找到 101 教室",
+      "hint": "靠近 101 教室门，按 F 进入。楼梯还能通往二楼图书馆。",
+      "map": "main_building",
+      "target": [380, 250],
+      "flag": "visited:classroom_main"
+    },
+    {
+      "id": "self_introduction",
+      "text": "走到讲台前，完成自我介绍",
+      "hint": "在教室前方按 F 开始剧情。留意星琪听到“星洋”时的反应。",
+      "map": "classroom_main",
+      "target": [640, 145],
+      "flag": "chapter:start_class_selfintroduce"
+    }
+  ]
+}

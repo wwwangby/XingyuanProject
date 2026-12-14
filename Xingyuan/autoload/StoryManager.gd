@@ -261,7 +261,7 @@ func _apply_effects(effects: Array) -> void:
 			"stat":
 				_apply_stat_action(effect)
 			"stats_enable":
-				pass
+				GameState.set_flag("stats_enabled", true)
 			"flag":
 				GameState.set_flag(str(_dget(effect, "key", "")), _dget(effect, "value", true))
 			"add_affection":

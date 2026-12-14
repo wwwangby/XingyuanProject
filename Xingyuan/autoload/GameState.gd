@@ -10,6 +10,7 @@ signal flag_changed(flag, value)
 signal route_changed(route_id)
 signal inventory_changed(inventory)
 signal chapter_changed(chapter)
+signal runtime_reset()
 
 const DATA_ROOT := "res://data"
 const IQ_ACADEMIC_CAP := 5.0
@@ -31,7 +32,8 @@ const STAT_BOUNDS := {
 const INPUT_ACTIONS := {
 	"move_left": KEY_A, "move_right": KEY_D, "move_up": KEY_W, "move_down": KEY_S,
 	"sprint": KEY_SHIFT, "toggle_book": KEY_B,
-	"interact": KEY_F,
+	"interact": KEY_F, "toggle_stats": KEY_C,
+	"toggle_journal": KEY_TAB, "toggle_minimap": KEY_M,
 	"ui_debug_panel": KEY_F9, "map_editor_toggle": KEY_F8, "story_editor_toggle": KEY_F7
 }
 
@@ -284,6 +286,7 @@ func reset_runtime() -> void:
 	current_route = ""
 	chapter = 1
 	route_changed.emit(current_route)
+	runtime_reset.emit()
 
 func to_dict() -> Dictionary:
 	return {
@@ -322,6 +325,7 @@ func from_dict(saved: Variant) -> void:
 		inventory = saved_inventory.duplicate(true)
 	chapter = int(_dget(saved, "chapter", 1))
 	route_changed.emit(current_route)
+	runtime_reset.emit()
 
 func _ensure_input_actions() -> void:
 	for action_name in INPUT_ACTIONS.keys():

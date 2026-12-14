@@ -21,6 +21,7 @@ EventManager="*res://autoload/EventManager.gd"
 SaveManager="*res://autoload/SaveManager.gd"
 StoryManager="*res://autoload/StoryManager.gd"
 MapManager="*res://autoload/MapManager.gd"
+QuestManager="*res://autoload/QuestManager.gd"
 
 [display]
 

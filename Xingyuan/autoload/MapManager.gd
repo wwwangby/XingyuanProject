@@ -14,6 +14,11 @@ var trigger_flags: Dictionary = {}
 
 func _ready() -> void:
 	load_maps()
+	GameState.runtime_reset.connect(_on_runtime_reset)
+
+func _on_runtime_reset() -> void:
+	# 读档/重置后只信存档中的 flag，不能保留本局旧的一次性触发器缓存。
+	trigger_flags.clear()
 
 func load_maps() -> void:
 	maps = {}
@@ -82,13 +87,19 @@ func is_trigger_active(trigger_id: String, default_active: bool = true) -> bool:
 	var key := current_map_id + ":" + trigger_id
 	if trigger_flags.has(key):
 		return bool(trigger_flags[key])
+	var save_flag := "trigger_active:" + key
+	if GameState.has_flag(save_flag):
+		return bool(GameState.get_flag(save_flag, default_active))
 	for trigger in get_triggers():
 		if trigger is Dictionary and str(_dget(trigger, "id", "")) == trigger_id:
 			return bool(_dget(trigger, "active", default_active))
 	return default_active
 
 func set_trigger_active(trigger_id: String, active: bool) -> void:
-	trigger_flags[current_map_id + ":" + trigger_id] = active
+	var key := current_map_id + ":" + trigger_id
+	trigger_flags[key] = active
+	# 用 GameState.flags 持久化，一次性门/剧情点读档后不会复活。
+	GameState.set_flag("trigger_active:" + key, active)
 
 func check_triggers(player_pos: Vector2) -> Array:
 	var hits: Array = []

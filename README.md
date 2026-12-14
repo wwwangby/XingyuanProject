@@ -9,7 +9,7 @@
 **直接双击 `启动星缘.exe` 即可运行游戏**（引擎已随项目内置于 `tools/Godot4.7.2/`，无需安装 Godot）。
 - 图形版：`启动星缘.exe`（或 `启动星缘.lnk`；桌面也有 `星缘.lnk`）　|　控制台排错版：`启动星缘_调试.bat`
 - 手动：\tools/Godot4.7.2/Godot_v4.7.2-stable_win64.exe --path Xingyuan 或用该引擎打开 Xingyuan/project.godot 后按 F5。
-- 操作：方向键移动、Shift 疾跑、**F 与脚下触发器交互（传送 / 对话）**、B 状态书、**F9 开发工具面板**（默认隐藏，按 F9 呼出）、**F8 地图编辑器**、空格推进对话。F9 面板含存档/读档、像素地图重建与地图编辑保存/导出。
+- 操作：方向键移动、Shift 疾跑、**F 与脚下触发器交互（传送 / 对话）**、**Tab 星缘手账**、**M 小地图**、**C 星脑快捷面板（身份牌解锁）**、B 状态书、**F9 开发工具面板**、**F8 地图编辑器**、空格推进对话。
 
 > 说明：Godot 4.7.2 引擎二进制体积较大，未纳入 Git 仓库。若从 GitHub clone 后 tools/Godot4.7.2/ 不存在，请从 https://godotengine.org/download 下载 Godot 4.7.2 Windows 64 位，把 Godot_v4.7.2-stable_win64.exe 与 _console.exe 放到该目录；或直接用系统已安装的 Godot 打开 Xingyuan/project.godot 按 F5。当前工作区已内置引擎，双击 bat 即可运行。
 
@@ -38,9 +38,21 @@
 
 > 引擎本体在 `tools\Godot4.7.2\`（便携版，不用另外安装 Godot）。
 >
-> **关于「目前无法访问 SmartScreen / 文件类型 @@FileType@@」弹窗**：那是 Windows 对无签名 *脚本类型* 的联网校验（本机到微软校验服务的连接被重置，它只能让你手点），不是程序报错。`启动星缘.exe` 是用本机 `csc` 编译的原生启动器（无数字签名、无 Zone.Identifier），双击它**不会**被拦。源码在 `tools/launcher_win/Launcher.cs`，想重新编译见 `Xingyuan/README.md` §14。
+> **关于「目前无法访问 SmartScreen / 文件类型 @@FileType@@」弹窗**：那是 Windows 对无签名 *脚本类型* 的联网校验（本机到微软校验服务的连接被重置，它只能让你手点），不是程序报错。`启动星缘.exe` 是用本机 `csc` 编译的原生启动器（无数字签名、无 Zone.Identifier），双击它**不会**被拦。源码在 `tools/launcher_win/Launcher.cs`，想重新编译见 `Xingyuan/README.md` §2.1。
 
-## 本次更新（2026-12-14）
+## 本次更新（2026-12-14 · 自主扩展）
+
+**校园探索已形成可玩闭环**，详见 [Xingyuan/README.md](Xingyuan/README.md)：
+
+- **地图互通**：校园 → 主教学楼 / 实验楼、走廊 → 101 教室、一楼 ↔ 二楼图书馆均有 F 传送点与返回出口；室内外墙和家具使用真实碰撞。
+- **程序化室内**：教室、走廊、图书馆不再共用校园室外底图，按 `interior` 数据生成地板、门、庭院和家具。
+- **星缘手账（Tab）**：五步新手任务「志愿者 → 身份牌 → 教学楼 → 教室 → 自我介绍」，含目标方向、距离、逐项进度；完成状态随存档恢复。
+- **玩家前端**：M 小地图标出墙体、门、NPC、玩家与目标；世界内有交互标记和 F 徽章；C 星脑面板实时显示关键数值。
+- **剧情扩充**：一班自我介绍已变成多节点、三选择章节；公告栏、权限门禁与星芷首次见面均可交互。
+- **机制修复**：地图上的小游戏入口不再占位；场景切换延迟到帧末；一次性触发器和星脑解锁状态持久化。
+- **验证**：`--map-smoke` 自动走完整个新手链并实际撞墙；五套自检全 PASS；`--shot-world` 可生成校园/走廊/手账/教室四张验收图。
+
+## 上一批更新（2026-12-14 · 碰撞与交互基础）
 
 **碰撞箱 / 触发器落到玩法层**（详见 [Xingyuan/README.md](Xingyuan/README.md) §6）：
 
@@ -68,7 +80,7 @@
 - `DebugPanel.gd` / `CampusScene.gd` 里小游戏相关代码的**缩进错位**（跑在函数体外，整个文件编译不过）归位；
 - `MinigameLayer.gd` 四处运行时缺陷：成员变量 `_input` 与虚函数 `_input` 重名、`_canvas == null` 时 `queue_redraw()` 刷屏报错、bird 管道索引漂移重复计分、quiz 答完最后一题卡死。
 
-**启动器**：`tools/launcher_win/Launcher.cs` 重编 `启动星缘.exe`（66048 B），`--debug` 切 console 引擎、`--smoke` 直通自检。 「目前无法访问 SmartScreen / 文件类型 @@FileType@@」弹窗的成因与规避写进 `Xingyuan/README.md` §14（核心结论：双击 `.bat` 会走 SmartScreen，本机连不上校验服务就降级成“你自己决定”；且系统里 `.bat` 的文件类型描述被改坏了。改双击 `启动星缘.exe` 即不弹）。
+**启动器**：`tools/launcher_win/Launcher.cs` 重编 `启动星缘.exe`（66048 B），`--debug` 切 console 引擎、`--smoke` 直通自检。 「目前无法访问 SmartScreen / 文件类型 @@FileType@@」弹窗的成因与规避写进 `Xingyuan/README.md` §2.3（核心结论：双击 `.bat` 会走 SmartScreen，本机连不上校验服务就降级成“你自己决定”；且系统里 `.bat` 的文件类型描述被改坏了。改双击 `启动星缘.exe` 即不弹）。
 
 **文档**：`Xingyuan/README.md` 补 §13.4 小游戏双层自检、§16 改为「缺陷台账」（本轮已修 12 项 + 仍待修 6 项）、§17 补数值遗留说明、代码结构树补 `minigame/` 与 `tools/`、信号图补小游戏链路。
 

@@ -7,6 +7,10 @@ const DebugPanelScript := preload("res://scenes/ui/DebugPanel.gd")
 const MapEditorScript := preload("res://scenes/ui/MapEditor.gd")
 const StoryEditorScript := preload("res://scenes/ui/StoryEditor.gd")
 const MinigameLayerScript := preload("res://scenes/minigame/MinigameLayer.gd")
+const JournalScript := preload("res://scenes/ui/Journal.gd")
+const StatsHudScript := preload("res://scenes/ui/StatsHud.gd")
+const MinimapScript := preload("res://scenes/ui/Minimap.gd")
+const WorldMarkersScript := preload("res://scenes/ui/WorldMarkers.gd")
 
 const PLAYER_SPEED := 250.0
 const SPRINT_SPEED := 460.0
@@ -24,8 +28,18 @@ var _view: Vector2 = Vector2.ZERO
 var _cam_pos: Vector2 = Vector2.ZERO
 var _cam_init := false
 var _world: Node2D
+var _scenery_layer: Node2D
 var _collision_layer: Node2D
 var _trigger_layer: Node2D
+var _markers: Node2D
+var _journal: CanvasLayer
+var _minimap: Control
+var _objective_label: Label
+var _toast_label: Label
+var _toast_time := 0.0
+var _last_quest_step := ""
+var _pending_spawn := Vector2.ZERO
+var _has_pending_spawn := false
 var _sprint_accum := 0.0
 var _player: CharacterBody2D
 var _room_label: Label
@@ -70,7 +84,7 @@ func _ready() -> void:
 	load_map(first_map)
 	var cli := OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	var chapter_ids := StoryManager.get_chapter_ids()
-	if chapter_ids.size() > 0 and str(chapter_ids[0]) == "prologue" and "--map-smoke" not in cli:
+	if chapter_ids.size() > 0 and str(chapter_ids[0]) == "prologue" and "--map-smoke" not in cli and "--shot-world" not in cli:
 		_call_deferred_queue("chapter", {"id": "prologue"})
 	if "--smoke" in cli:
 		call_deferred("run_smoke_test")
@@ -82,12 +96,17 @@ func _ready() -> void:
 		call_deferred("run_shot")
 	if "--shot-editors" in cli:
 		call_deferred("run_editor_shot")
+	if "--shot-world" in cli:
+		call_deferred("run_world_shot")
 
 func _build_world() -> void:
 	_view = get_viewport_rect().size
 	_world = Node2D.new()
 	_world.name = "World"
 	add_child(_world)
+	_scenery_layer = Node2D.new()
+	_scenery_layer.name = "Scenery"
+	_world.add_child(_scenery_layer)
 	_collision_layer = Node2D.new()
 	_trigger_layer = Node2D.new()
 	_world.add_child(_collision_layer)
@@ -118,6 +137,10 @@ func _build_world() -> void:
 	collider.shape = shape
 	_player.add_child(collider)
 	_world.add_child(_player)
+	_markers = WorldMarkersScript.new()
+	_markers.name = "WorldMarkers"
+	_markers.player = _player
+	_world.add_child(_markers)
 
 func _style_hud_label(lb: Label, size: int) -> void:
 	lb.add_theme_font_size_override("font_size", size)
@@ -167,6 +190,23 @@ func _build_hud() -> void:
 	_hint_label.add_theme_color_override("font_color", Color(0.68, 0.80, 0.96, 1.0))
 	_hint_label.text = "WASD 移动 · Shift 疾跑 · B 状态书 · F9 开发面板 · F8 地图编辑 · F7 剧情编辑"
 
+	_objective_label = Label.new()
+	_objective_label.position = Vector2(478, 58)
+	_objective_label.size = Vector2(360, 84)
+	_objective_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_style_hud_label(_objective_label, 16)
+	_objective_label.add_theme_color_override("font_color", Color(1.0, 0.91, 0.58, 1.0))
+	hud.add_child(_objective_label)
+	_toast_label = Label.new()
+	_toast_label.position = Vector2(478, 18)
+	_toast_label.size = Vector2(360, 34)
+	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_style_hud_label(_toast_label, 17)
+	_toast_label.add_theme_color_override("font_color", Color(0.65, 1.0, 0.78, 1.0))
+	_toast_label.visible = false
+	hud.add_child(_toast_label)
+
 	# 触发器交互提示（底部居中）：站在触发器里才出现，按 F 触发。
 	_interact_label = Label.new()
 	_interact_label.name = "InteractHint"
@@ -187,9 +227,22 @@ func _build_hud() -> void:
 	_controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_style_hud_label(_controls_label, 14)
 	_controls_label.add_theme_color_override("font_color", Color(0.80, 0.87, 0.98, 0.85))
-	_controls_label.text = "WASD 移动 · Shift 疾跑 · B 状态书 · F9 面板 · F8 地图 · F7 剧情"
+	_controls_label.text = "WASD 移动 · F 交互 · Tab 手账 · M 小地图 · C 星脑 · F9 面板"
 	hud.add_child(_controls_label)
 	add_child(StatusBookScript.new())
+	add_child(StatsHudScript.new())
+	_journal = JournalScript.new()
+	_journal.name = "Journal"
+	add_child(_journal)
+	var minimap_canvas := CanvasLayer.new()
+	minimap_canvas.layer = 11
+	add_child(minimap_canvas)
+	_minimap = MinimapScript.new()
+	_minimap.player = _player
+	minimap_canvas.add_child(_minimap)
+	QuestManager.quest_changed.connect(_on_quest_changed)
+	_last_quest_step = str(QuestManager.get_current_step().get("id", ""))
+	_update_quest_hud()
 	_dialogue_box = DialogueBoxScript.new()
 	_dialogue_box.node_selected.connect(_on_story_node_selected)
 	add_child(_dialogue_box)
@@ -230,11 +283,83 @@ func _build_hud() -> void:
 	_sel_hint.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45, 1.0))
 	hud.add_child(_sel_hint)
 
+func _gameplay_blocked() -> bool:
+	if DialogueManager.is_playing() or StoryManager.current_node_id != "" or _minigame_active:
+		return true
+	if _journal != null and _journal.visible:
+		return true
+	if _map_editor != null and _map_editor.is_active():
+		return true
+	if _story_editor != null and _story_editor.is_active():
+		return true
+	return false
+
+
+func _process(delta: float) -> void:
+	if _objective_label != null:
+		_objective_label.visible = not _gameplay_blocked()
+	if _toast_time > 0.0:
+		_toast_time -= delta
+		_toast_label.visible = true
+		_toast_label.modulate.a = clampf(_toast_time, 0.0, 1.0)
+	elif _toast_label != null:
+		_toast_label.visible = false
+
+
+func _update_quest_hud() -> void:
+	if _objective_label == null:
+		return
+	var step := QuestManager.get_current_step()
+	if step.is_empty():
+		_objective_label.text = "星缘手账 [Tab]\n" + QuestManager.get_objective_text()
+		return
+	var target: Variant = QuestManager.get_target_for_map(current_map_id)
+	var route_text := ""
+	if target is Vector2:
+		var delta_pos: Vector2 = target - _player.position
+		route_text = "\n%s · %d m" % [_direction_text(delta_pos), int(delta_pos.length() / 50.0)]
+	elif str(step.get("map", "")) != "":
+		var target_map: Dictionary = MapManager.maps.get(str(step.get("map", "")), {})
+		route_text = "\n前往 " + str(target_map.get("name", step.get("map", "")))
+	_objective_label.text = "星缘手账 [Tab]\n" + str(step.get("text", "继续探索")) + route_text
+
+
+func _direction_text(direction: Vector2) -> String:
+	if direction.length() < 30.0:
+		return "就在附近"
+	var angle := direction.angle()
+	if angle >= -PI * 0.25 and angle < PI * 0.25:
+		return "向东 →"
+	if angle >= PI * 0.25 and angle < PI * 0.75:
+		return "向南 ↓"
+	if angle >= -PI * 0.75 and angle < -PI * 0.25:
+		return "向北 ↑"
+	return "向西 ←"
+
+
+func _on_quest_changed(step_id: String) -> void:
+	if _last_quest_step != "" and step_id != _last_quest_step:
+		_show_toast("目标更新 · " + QuestManager.get_objective_text())
+	_last_quest_step = step_id
+	_update_quest_hud()
+
+
+func _show_toast(text: String) -> void:
+	if _toast_label == null:
+		return
+	_toast_label.text = text
+	_toast_time = 3.2
+	_toast_label.modulate.a = 1.0
+	_toast_label.visible = true
+
+
 func _physics_process(delta: float) -> void:
-	if DialogueManager.is_playing() or StoryManager.current_node_id != "":
+	if _gameplay_blocked():
 		_player.velocity = Vector2.ZERO
 		if _interact_label != null:
 			_interact_label.visible = false
+		if _markers != null:
+			_markers.active_trigger_id = ""
 		return
 	var direction := Vector2.ZERO
 	if Input.is_action_pressed("move_left"):
@@ -265,6 +390,8 @@ func _physics_process(delta: float) -> void:
 			GameState.add_stat("stamina", STAMINA_REGEN * delta)
 	# 触发器 = 「踩进区域 → 底部提示 → 按 F 触发」。不再自动触发。
 	_update_trigger_prompt()
+	_update_quest_hud()
+	_markers.active_trigger_id = str(_active_trigger.get("id", ""))
 	if Input.is_action_just_pressed("interact"):
 		_try_interact()
 
@@ -338,7 +465,12 @@ func load_map(map_id: String) -> void:
 	_rebuild_map_visuals()
 
 func _on_map_loaded(_map_id: String, _map_data: Dictionary) -> void:
-	_player.position = MapManager.get_spawn()
+	if _has_pending_spawn:
+		_player.position = _pending_spawn
+		_has_pending_spawn = false
+	else:
+		_player.position = MapManager.get_spawn()
+	GameState.set_flag("visited:" + _map_id, true)
 	_cam_init = false
 	_keep_player_in_view()
 	_room_label.text = GameState.ui_text("current_area") + str(MapManager._dget(MapManager.current_map, "name", _map_id))
@@ -349,20 +481,20 @@ func _rebuild_map_visuals() -> void:
 		child.queue_free()
 	for child in _trigger_layer.get_children():
 		child.queue_free()
-	var old_bg := _world.get_node_or_null("Background")
-	if old_bg != null:
-		old_bg.queue_free()
+	for child in _scenery_layer.get_children():
+		child.queue_free()
 	var bg := ColorRect.new()
 	bg.name = "Background"
 	bg.color = MapManager.get_background_color()
 	bg.size = MapManager.get_world_size()
-	_world.add_child(bg)
-	_world.move_child(bg, 0)
-	# 数据驱动底图：优先用地图 background_image，缺省用校园俯视图 YYDS.png（保留纯色兜底）
-	var bg_path := str(MapManager._dget(MapManager.current_map, "background_image", "res://assets/images/campus_pixel.png"))
-	if not bg_path.begins_with("res://"):
-		bg_path = "res://assets/images/campus_pixel.png"
-	var bg_tex := load(bg_path) as Texture2D
+	_scenery_layer.add_child(bg)
+	var interior: Dictionary = MapManager.current_map.get("interior", {})
+	# 室内没有底图时走程序化房间，不再把校园室外图拉伸进教室。
+	var default_bg := "" if not interior.is_empty() else "res://assets/images/campus_pixel.png"
+	var bg_path := str(MapManager.current_map.get("background_image", default_bg))
+	var bg_tex: Texture2D = null
+	if bg_path.begins_with("res://"):
+		bg_tex = load(bg_path) as Texture2D
 	if bg_tex != null:
 		var bg_sprite := Sprite2D.new()
 		bg_sprite.name = "BackgroundImage"
@@ -371,9 +503,10 @@ func _rebuild_map_visuals() -> void:
 		var ws: Vector2 = MapManager.get_world_size()
 		bg_sprite.position = ws * 0.5
 		bg_sprite.scale = Vector2(ws.x / float(bg_tex.get_width()), ws.y / float(bg_tex.get_height()))
-		_world.add_child(bg_sprite)
-		_world.move_child(bg_sprite, 1)
-	if bg_tex == null:
+		_scenery_layer.add_child(bg_sprite)
+	if not interior.is_empty():
+		_build_interior(interior)
+	elif bg_tex == null:
 		for decoration in MapManager.get_decorations():
 			_draw_decoration(decoration)
 	for box in MapManager.get_collision_boxes():
@@ -385,6 +518,71 @@ func _rebuild_map_visuals() -> void:
 			_draw_rect(_trigger_layer, rect, Color(0.45, 0.82, 1.0, 0.09))
 	_hint_label.text = "触发器 " + str(MapManager.get_triggers().size()) + " · 碰撞 " + str(MapManager.get_collision_boxes().size())
 
+
+func _build_interior(interior: Dictionary) -> void:
+	var room: Variant = interior.get("room", [40, 60, 1200, 600])
+	if room is Array and room.size() >= 4:
+		var r := Rect2(float(room[0]), float(room[1]), float(room[2]), float(room[3]))
+		_draw_rect(_scenery_layer, [r.position.x - 20, r.position.y - 20, r.size.x + 40, r.size.y + 40], Color("6e5145"))
+		_draw_rect(_scenery_layer, room, Color("ead9bd"))
+		# 木地板与走廊砖缝，让无贴图室内也有清晰尺度感。
+		var x := r.position.x + 40.0
+		while x < r.end.x:
+			_add_scenery_line([Vector2(x, r.position.y), Vector2(x, r.end.y)], Color(0.43, 0.32, 0.25, 0.10), 1.0)
+			x += 40.0
+		var y := r.position.y + 40.0
+		while y < r.end.y:
+			_add_scenery_line([Vector2(r.position.x, y), Vector2(r.end.x, y)], Color(0.43, 0.32, 0.25, 0.10), 1.0)
+			y += 40.0
+	var courtyard: Variant = interior.get("courtyard", [])
+	if courtyard is Array and courtyard.size() >= 4 and float(courtyard[2]) > 0.0:
+		_draw_rect(_scenery_layer, courtyard, Color("b7c59a"))
+	for wall in interior.get("courtyard_walls", []):
+		_draw_rect(_scenery_layer, wall, Color("76564a"))
+	for door in interior.get("doors", []):
+		_draw_rect(_scenery_layer, door, Color("bd8548"))
+		if door is Array and door.size() >= 4:
+			_draw_rect(_scenery_layer, [float(door[0]) + 8, float(door[1]) + 7, maxf(0, float(door[2]) - 16), maxf(0, float(door[3]) - 14)], Color("ecd29b"))
+	for line in interior.get("lines", []):
+		if line is Array and line.size() >= 2:
+			_add_scenery_line(line, Color(0.40, 0.28, 0.22, 0.28), float(line[2]) if line.size() > 2 else 2.0)
+	# 碰撞箱同时获得木质家具外观，墙体与课桌的位置就是真实碰撞位置。
+	for box in MapManager.get_collision_boxes():
+		if box is Array and box.size() >= 4:
+			_draw_rect(_scenery_layer, box, Color("8a624b"))
+			_draw_rect(_scenery_layer, [float(box[0]) + 3, float(box[1]) + 3, maxf(0, float(box[2]) - 6), minf(8, float(box[3]))], Color("c39868"))
+	# 门、楼梯与 NPC 使用世界内短标签；场景标题只保留 HUD 一处。
+	for trigger in MapManager.get_triggers():
+		if not (trigger is Dictionary):
+			continue
+		var data: Variant = trigger.get("rect", [])
+		if data is Array and data.size() >= 4 and str(trigger.get("kind", "")) in ["door", "teleport", "npc"]:
+			_world_text(str(trigger.get("label", "")), Vector2(float(data[0]), float(data[1]) - 8), 14, Color("503c48"))
+
+
+func _add_scenery_line(points: Variant, color: Color, width: float) -> void:
+	if not (points is Array) or points.size() < 2:
+		return
+	var line := Line2D.new()
+	for point in points:
+		if point is Array and point.size() >= 2:
+			line.add_point(Vector2(float(point[0]), float(point[1])))
+		elif point is Vector2:
+			line.add_point(point)
+	line.default_color = color
+	line.width = width
+	_scenery_layer.add_child(line)
+
+
+func _world_text(text: String, at: Vector2, font_size: int, color: Color) -> void:
+	var label := Label.new()
+	label.text = text
+	label.position = at
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scenery_layer.add_child(label)
+
 func _draw_decoration(decoration: Variant) -> void:
 	if not (decoration is Dictionary):
 		return
@@ -394,7 +592,7 @@ func _draw_decoration(decoration: Variant) -> void:
 	if rgb is Array and rgb.size() >= 3:
 		color = Color(float(rgb[0]) / 255.0, float(rgb[1]) / 255.0, float(rgb[2]) / 255.0)
 	if kind == "rect":
-		_draw_rect(_world, decoration.get("rect", []), color)
+		_draw_rect(_scenery_layer, decoration.get("rect", []), color)
 	elif kind == "circle":
 		var center: Variant = decoration.get("center", [0, 0])
 		var radius := float(decoration.get("radius", 0))
@@ -407,7 +605,7 @@ func _draw_decoration(decoration: Variant) -> void:
 			circle.polygon = pts
 			circle.color = color
 			circle.position = Vector2(float(center[0]), float(center[1]))
-			_world.add_child(circle)
+			_scenery_layer.add_child(circle)
 
 func _draw_rect(parent: Node2D, rect: Variant, color: Color) -> void:
 	if not (rect is Array) or rect.size() < 4:
@@ -533,7 +731,9 @@ func _on_story_node_entered(node_id: String, node: Dictionary) -> void:
 	var opts: Variant = node.get("options", [])
 	_story_hint_label.text = "对话：" + StoryManager.current_id + " · 节点 " + node_id + (" · 请选择" if opts is Array and opts.size() > 0 else "")
 
-func _on_story_finished(_chapter_id: String) -> void:
+func _on_story_finished(chapter_id: String) -> void:
+	if chapter_id != "":
+		GameState.set_flag("chapter:" + chapter_id, true)
 	_dialogue_box.hide()
 
 func _on_story_reloaded() -> void:
@@ -542,7 +742,7 @@ func _on_story_reloaded() -> void:
 func _call_deferred_queue(scene_name: String, payload: Dictionary) -> void:
 	_scene_queue.append([scene_name, payload])
 	if _scene_queue.size() == 1:
-		_process_scene_queue()
+		call_deferred("_process_scene_queue")
 
 func _process_scene_queue() -> void:
 	while _scene_queue.size() > 0:
@@ -567,7 +767,7 @@ func _on_map_action(action_type: String, payload: Dictionary) -> void:
 		"minigame":
 			var ref := str(action.get("id", ""))
 			var id := ref.substr(9) if ref.begins_with("minigame:") else ref
-			_hint_label.text = "小游戏：" + id + "（占位，待接入）"
+			_call_deferred_queue("minigame", {"id": id})
 		"map":
 			var ref := str(action.get("id", ""))
 			var id := ref.substr(4) if ref.begins_with("map:") else ref
@@ -577,7 +777,9 @@ func _on_map_action(action_type: String, payload: Dictionary) -> void:
 		"spawn", "spawn_at":
 			var value: Variant = action.get("value", null)
 			if value is Array and value.size() >= 2:
-				_player.position = Vector2(float(value[0]), float(value[1]))
+				_pending_spawn = Vector2(float(value[0]), float(value[1]))
+				_has_pending_spawn = true
+				_player.position = _pending_spawn
 		"trigger_active":
 			var tid := str(action.get("id", ""))
 			MapManager.set_trigger_active(tid, bool(action.get("value", true)))
@@ -604,11 +806,12 @@ func _handle_scene_request(scene_name: String, payload: Dictionary) -> void:
 			EventManager.enter_scene("classroom")
 			_hint_label.text = "进入教室"
 		"minigame":
-			_hint_label.text = "小游戏：" + str(payload.get("id", "")) + "（占位，待接入）"
+			start_minigame(str(payload.get("id", "")))
 		"spawn":
 			var value: Variant = payload.get("value", null)
 			if value is Array and value.size() >= 2:
 				_player.position = Vector2(float(value[0]), float(value[1]))
+				_has_pending_spawn = false
 		_:
 			push_warning("CampusScene: 未知场景请求 " + scene_name)
 
@@ -824,32 +1027,136 @@ func run_editor_smoke_test() -> void:
 
 
 func run_map_smoke_test() -> void:
-	print("[MAP] chain: collision bodies -> trigger prompt -> F interact")
+	print("[MAP] chain: quest -> collision -> teleport -> story -> minigame")
 	var boxes := MapManager.get_collision_boxes()
 	var bodies := 0
 	for child in _collision_layer.get_children():
-		if child is StaticBody2D:
+		if child is StaticBody2D and not child.is_queued_for_deletion():
 			bodies += 1
 	var collision_ok := bodies == boxes.size() and boxes.size() > 0
-	print("[MAP] boxes=", boxes.size(), " static_bodies=", bodies, " collision_ok=", collision_ok)
-	var trig: Dictionary = {}
-	for t in MapManager.get_triggers():
-		if t is Dictionary and str(t.get("id", "")) == "trig_greeting_gate":
-			trig = t
-	var prompt_ok := false
-	var fire_ok := false
-	if not trig.is_empty():
-		var rect: Array = trig["rect"]
-		_player.position = Vector2(float(rect[0]) + float(rect[2]) * 0.5, float(rect[1]) + float(rect[3]) * 0.5)
-		_update_trigger_prompt()
-		prompt_ok = _interact_label.visible and _interact_label.text.find("F") >= 0
-		print("[MAP] prompt_visible=", _interact_label.visible, " text=", _interact_label.text)
-		_try_interact()
-		fire_ok = StoryManager.current_id == "greeting_gate" or StoryManager.current_node_id != ""
-		print("[MAP] chapter_after_interact=", StoryManager.current_id, " node=", StoryManager.current_node_id)
-	var passed := collision_ok and prompt_ok and fire_ok
+	var prompt_ok := _smoke_enter_trigger("trig_greeting_gate")
+	_try_interact()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var fire_ok := StoryManager.current_id == "greeting_gate"
+	_smoke_advance_story()
+	var quest_volunteer_ok := str(QuestManager.get_current_step().get("id", "")) == "activate_student_card"
+
+	_smoke_enter_trigger("trig_enable_stats")
+	_try_interact()
+	await get_tree().process_frame
+	var stats_ok := bool(GameState.get_flag("stats_enabled", false))
+	var quest_card_ok := str(QuestManager.get_current_step().get("id", "")) == "enter_main_building"
+
+	_smoke_enter_trigger("door_main_building")
+	_try_interact()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var main_ok := current_map_id == "main_building" and _player.position.distance_to(Vector2(620, 580)) < 1.0
+	# 真正驱动 CharacterBody2D 向墙移动，确认物理碰撞而不是仅有 StaticBody2D 节点。
+	var wall_ok := false
+	_journal.visible = true
+	_player.position = Vector2(600, 10)
+	for i in range(16):
+		_player.velocity = Vector2(0, 240)
+		_player.move_and_slide()
+		await get_tree().physics_frame
+	wall_ok = _player.position.y < 39.0
+	_journal.visible = false
+	_player.position = Vector2(620, 580)
+	main_ok = main_ok and wall_ok
+	_smoke_enter_trigger("enter_classroom_101")
+	_try_interact()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var classroom_ok := current_map_id == "classroom_main"
+	_smoke_enter_trigger("start_class_selfintroduce")
+	_try_interact()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var intro_started := StoryManager.current_id == "start_class_selfintroduce"
+	_smoke_advance_story()
+	var intro_ok := bool(GameState.get_flag("chapter:start_class_selfintroduce", false)) and QuestManager.is_complete()
+	# 序列化再恢复，确认旧的一次性触发器缓存不会覆盖存档状态。
+	GameState.from_dict(GameState.to_dict())
+	var persistence_ok := not MapManager.is_trigger_active("start_class_selfintroduce", true)
+
+	_smoke_enter_trigger("classroom_exit")
+	_try_interact()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var exit_ok := current_map_id == "main_building" and _player.position.distance_to(Vector2(380, 300)) < 1.0
+	_smoke_enter_trigger("go_to_2f")
+	_try_interact()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var library_ok := current_map_id == "main_building_2f"
+	_smoke_enter_trigger("go_to_1f")
+	_try_interact()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	library_ok = library_ok and current_map_id == "main_building"
+	_smoke_enter_trigger("exit_to_campus")
+	_try_interact()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var campus_return_ok := current_map_id == "campus_main" and _player.position.distance_to(Vector2(1170, 1160)) < 1.0
+
+	_smoke_enter_trigger("door_science_building")
+	_try_interact()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var science_ok := current_map_id == "science_building"
+	_smoke_enter_trigger("exit_to_campus")
+	_try_interact()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	science_ok = science_ok and current_map_id == "campus_main" and _player.position.distance_to(Vector2(1620, 1210)) < 1.0
+
+	_smoke_enter_trigger("trig_catch_minigame")
+	_try_interact()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var minigame_ok := _minigame_active and _minigame != null
+	if _minigame != null:
+		_minigame._close()
+		await get_tree().process_frame
+	minigame_ok = minigame_ok and not _minigame_active
+	MapManager.set_trigger_active("trig_catch_minigame", false)
+	GameState.reset_runtime()
+	var reset_ok := MapManager.is_trigger_active("trig_catch_minigame", true) and not bool(GameState.get_flag("stats_enabled", false))
+
+	print("[MAP] collision=", collision_ok, " prompt=", prompt_ok, " dialogue=", fire_ok,
+		" quest=", quest_volunteer_ok and quest_card_ok and intro_ok, " stats=", stats_ok)
+	print("[MAP] main=", main_ok, " classroom=", classroom_ok, " intro_started=", intro_started,
+		" exit=", exit_ok, " library=", library_ok, " campus_return=", campus_return_ok,
+		" science=", science_ok, " minigame=", minigame_ok, " persistence=", persistence_ok, " reset=", reset_ok)
+	var passed := collision_ok and prompt_ok and fire_ok and quest_volunteer_ok and quest_card_ok and stats_ok and main_ok and classroom_ok and intro_started and intro_ok and exit_ok and library_ok and campus_return_ok and science_ok and minigame_ok and persistence_ok and reset_ok
 	print("[MAP] RESULT: ", "PASS" if passed else "FAIL")
 	get_tree().quit(0 if passed else 1)
+
+
+func _smoke_enter_trigger(trigger_id: String) -> bool:
+	for trigger in MapManager.get_triggers():
+		if trigger is Dictionary and str(trigger.get("id", "")) == trigger_id:
+			var rect: Array = trigger["rect"]
+			_player.position = Vector2(float(rect[0]) + float(rect[2]) * 0.5, float(rect[1]) + float(rect[3]) * 0.5)
+			_update_trigger_prompt()
+			return _interact_label.visible and str(_active_trigger.get("id", "")) == trigger_id
+	print("[MAP] missing trigger ", current_map_id, ":", trigger_id)
+	return false
+
+
+func _smoke_advance_story() -> void:
+	var guard := 0
+	while StoryManager.current_node_id != "" and guard < 100:
+		if not StoryManager.current_options.is_empty():
+			StoryManager.choose_option(0)
+		else:
+			StoryManager.advance()
+		guard += 1
+	if guard >= 100:
+		push_warning("[MAP] story advance guard exhausted")
 
 
 func run_smoke_test() -> void:
@@ -906,6 +1213,33 @@ func run_editor_shot() -> void:
 	for i in 20:
 		await get_tree().process_frame
 	_save_shot("shot_map_editor.png")
+	get_tree().quit()
+
+
+func run_world_shot() -> void:
+	GameState.set_flag("triggered:trig_greeting_gate", true)
+	GameState.set_flag("triggered:trig_enable_stats", true)
+	GameState.set_flag("stats_enabled", true)
+	_player.position = Vector2(1170, 1160)
+	_update_trigger_prompt()
+	_update_quest_hud()
+	for i in 60:
+		await get_tree().process_frame
+	_save_shot("shot_expanded_campus.png")
+	load_map("main_building")
+	for i in 30:
+		await get_tree().process_frame
+	_save_shot("shot_expanded_main.png")
+	_journal.visible = true
+	_journal._refresh()
+	for i in 12:
+		await get_tree().process_frame
+	_save_shot("shot_journal.png")
+	_journal.visible = false
+	load_map("classroom_main")
+	for i in 30:
+		await get_tree().process_frame
+	_save_shot("shot_expanded_classroom.png")
 	get_tree().quit()
 
 

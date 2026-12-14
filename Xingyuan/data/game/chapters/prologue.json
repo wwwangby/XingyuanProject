@@ -12,7 +12,6 @@
       "text": "春日的午后，樱花瓣被暖风卷到半空中，旋着，落在新刷的校门牌匾上。",
       "next": "n2",
       "on_enter": [
-        {"type": "stats_enable"},
         {"type": "stat", "op": "set", "stat": "hp", "value": 100}
       ]
     },

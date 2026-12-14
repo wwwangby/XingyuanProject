@@ -1,0 +1,27 @@
+{
+  "id": "xingzhi_first",
+  "start_node": "n1",
+  "nodes": {
+    "n1": {
+      "speaker": "旁白",
+      "text": "门缝里透出冷气和屏幕的蓝光。星芷的手指没有离开键盘，只把视线短暂地移到我脸上。",
+      "next": "n2"
+    },
+    "n2": {
+      "speaker": "星芷",
+      "text": "一班的人？如果只是想参观，现在可以回去了。如果是来解题的——先让我看看你能做到哪一步。",
+      "next": "n3",
+      "on_enter": [
+        {"type": "flag", "key": "met_xingzhi", "value": true}
+      ]
+    },
+    "n3": {
+      "speaker": "旁白",
+      "text": "屏幕上是一道写满八页推导的题。门没有打开，但她把门边的备用草稿纸推给了我。",
+      "next": null,
+      "on_enter": [
+        {"type": "add_affection", "char": "xingzhi", "value": 1}
+      ]
+    }
+  }
+}

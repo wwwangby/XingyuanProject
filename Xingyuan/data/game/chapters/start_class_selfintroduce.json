@@ -1,14 +1,117 @@
 {
   "id": "start_class_selfintroduce",
-  "title": "班上（第一天）",
+  "title": "第一章 · 一班的夜晚",
   "start_node": "n1",
   "next": null,
   "return_to": "map",
   "nodes": {
     "n1": {
       "speaker": "旁白",
-      "text": "（新章节的第一句话。）",
-      "next": null
+      "text": "晚自习的铃声落下。窗外的天色已经完全暗了，教室里却亮着过分安静的灯。",
+      "next": "n2"
+    },
+    "n2": {
+      "speaker": "穆老师",
+      "text": "年轻老师把手机扣在讲台上，仍然翘着二郎腿：都到齐了？那就简单认识一下。名字、兴趣，随便说。",
+      "next": "n3"
+    },
+    "n3": {
+      "speaker": "星然",
+      "text": "我叫星然！喜欢画画，以后想当美术大师。谁要画头像可以找我，看心情收费！",
+      "next": "n4"
+    },
+    "n4": {
+      "speaker": "星琪",
+      "portrait": "sprite/xingqi",
+      "text": "白色短发的女孩站起来，轻轻攥着衣角：星琪……请、请多关照。",
+      "next": "n5"
+    },
+    "n5": {
+      "speaker": "星颖",
+      "portrait": "sprite/xingying",
+      "text": "她身旁的蓝发女孩只睁开一只眼。星颖。两个字落下，她便重新靠回椅背。",
+      "next": "n6"
+    },
+    "n6": {
+      "speaker": "旁白",
+      "text": "轮到我了。几十道视线落过来，其中一道格外认真。",
+      "next": "choice"
+    },
+    "choice": {
+      "speaker": "我",
+      "text": "第一天，应该给大家留下什么印象？",
+      "options": [
+        {
+          "text": "坦然介绍自己，不必刻意表现。",
+          "next": "calm",
+          "effects": [
+            {"type": "stat", "op": "add", "stat": "mental", "value": 3},
+            {"type": "flag", "key": "selfintro_style", "value": "calm"}
+          ]
+        },
+        {
+          "text": "用一句玩笑缓解紧张。",
+          "next": "joke",
+          "effects": [
+            {"type": "stat", "op": "add", "stat": "charisma", "value": 3},
+            {"type": "flag", "key": "selfintro_style", "value": "joke"}
+          ]
+        },
+        {
+          "text": "先观察教室，再简短回答。",
+          "next": "observe",
+          "effects": [
+            {"type": "stat", "op": "add", "stat": "wisdom", "value": 3},
+            {"type": "flag", "key": "selfintro_style", "value": "observe"}
+          ]
+        }
+      ]
+    },
+    "calm": {
+      "speaker": "我",
+      "text": "我叫汪。喜欢打游戏、看书，也养鸽子。以后大家就是同学了，请多关照。",
+      "next": "name"
+    },
+    "joke": {
+      "speaker": "我",
+      "text": "我叫汪。特长是养鸽子，短期目标是记住全班名字——如果记错了，希望大家给我第二次机会。",
+      "next": "name"
+    },
+    "observe": {
+      "speaker": "我",
+      "text": "我叫汪。兴趣不多，书和鸽子各占一半。这里和我原来想的学校不太一样，我大概还需要适应。",
+      "next": "name"
+    },
+    "name": {
+      "speaker": "穆老师",
+      "text": "汪——哦，学生卡上那个代号也一并说了吧。以后班里就叫你星洋。",
+      "next": "reaction"
+    },
+    "reaction": {
+      "speaker": "旁白",
+      "text": "星洋。两个字出口的一瞬间，星琪的肩膀明显颤了一下。她猛地抬头，认真得近乎失礼地盯着我。",
+      "next": "xingqi"
+    },
+    "xingqi": {
+      "speaker": "星琪",
+      "portrait": "sprite/xingqi",
+      "text": "……果然是你。",
+      "next": "xingying"
+    },
+    "xingying": {
+      "speaker": "星颖",
+      "portrait": "sprite/xingying",
+      "text": "蓝发姐姐没有说话，只是把目光从我身上移向星琪，像是在确认某种早已知道的答案。",
+      "next": "end"
+    },
+    "end": {
+      "speaker": "旁白",
+      "text": "掌声稀稀落落地响起。我低头看见学生卡上陌生的代号，忽然想起梦里依次亮起的七颗星星。",
+      "next": null,
+      "on_enter": [
+        {"type": "flag", "key": "met_class_1", "value": true},
+        {"type": "add_affection", "char": "xingqi", "value": 2}
+      ]
     }
   }
 }

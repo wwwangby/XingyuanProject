@@ -378,10 +378,21 @@
         33,
         118
       ],
-      "label": "door_swim-pool",
+      "label": "游泳馆 · 特权卡门禁",
       "active": true,
-      "repeatable": false,
-      "actions": []
+      "repeatable": true,
+      "actions": [
+        {
+          "type": "dialogue",
+          "id": "dialogue:locked_door"
+        },
+        {
+          "type": "flag",
+          "key": "found_locked_pool",
+          "value": true
+        }
+      ],
+      "kind": "door"
     },
     {
       "id": "星芷",
@@ -391,11 +402,20 @@
         40,
         37
       ],
-      "label": "星芷",
+      "label": "星芷 · 上锁的教室",
       "kind": "npc",
       "active": true,
       "repeatable": false,
-      "actions": []
+      "actions": [
+        {
+          "type": "dialogue",
+          "id": "dialogue:xingzhi_first"
+        },
+        {
+          "type": "mark_triggered",
+          "id": "星芷"
+        }
+      ]
     },
     {
       "id": "start_class_selfintroduce",
@@ -413,6 +433,86 @@
         {
           "type": "chapter",
           "id": "start_class_selfintroduce"
+        }
+      ]
+    },
+    {
+      "id": "door_main_building",
+      "kind": "door",
+      "rect": [
+        1100,
+        990,
+        140,
+        110
+      ],
+      "label": "主教学楼 · 正门",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {
+          "type": "map",
+          "id": "map:main_building"
+        },
+        {
+          "type": "spawn",
+          "value": [
+            620,
+            580
+          ]
+        }
+      ]
+    },
+    {
+      "id": "door_science_building",
+      "kind": "door",
+      "rect": [
+        1570,
+        1060,
+        100,
+        110
+      ],
+      "label": "实验楼 · 研究大厅",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {
+          "type": "map",
+          "id": "map:science_building"
+        },
+        {
+          "type": "spawn",
+          "value": [
+            200,
+            580
+          ]
+        }
+      ]
+    },
+    {
+      "id": "campus_notice_board",
+      "kind": "dialogue",
+      "rect": [
+        1000,
+        1240,
+        120,
+        80
+      ],
+      "label": "公告栏 · 分班名单",
+      "active": true,
+      "repeatable": true,
+      "actions": [
+        {
+          "type": "dialogue",
+          "id": "dialogue:campus_notice"
+        },
+        {
+          "type": "flag",
+          "key": "read_class_assignment",
+          "value": true
+        },
+        {
+          "type": "mark_triggered",
+          "id": "campus_notice_board"
         }
       ]
     }
