@@ -9,11 +9,11 @@
       "options": [
         {
           "text": "好",
-          "next": "null"
+          "next": null
         },
         {
           "text": "OK",
-          "next": "null"
+          "next": null
         }
       ]
     }

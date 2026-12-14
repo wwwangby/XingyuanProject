@@ -2,7 +2,7 @@
 	"start_node": "senpai_1",
 	"nodes": {
 		"senpai_1": {
-			"speaker": "看起来很热心的自愿者",
+			"speaker": "看起来很热心的志愿者",
 			"text": "同学，有什么要帮的吗？",
 			"next": "senpai_2"
 		},
