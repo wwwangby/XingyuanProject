@@ -267,7 +267,20 @@ func start(mg_id: String) -> void:
 
 
 func _pick_quiz(count: int) -> Array:
-	var bank: Array = QUIZ_BANK.duplicate(true)
+	# 优先读外部 data/questions.json（按难度），为空才回退内置 QUIZ_BANK。
+	var bank: Array = []
+	var qdata: Dictionary = GameState._dget(GameState.data, "questions", {})
+	var qmap: Dictionary = GameState._dget(qdata, "questions", {})
+	var difficulty := str(config.get("difficulty", ""))
+	if difficulty == "":
+		difficulty = str(GameState._dget(qdata, "default_difficulty", "normal"))
+	var pool: Variant = GameState._dget(qmap, difficulty, [])
+	if pool is Array:
+		for item in pool:
+			if item is Dictionary and item.has("q") and item.has("a") and item.has("c"):
+				bank.append((item as Dictionary).duplicate(true))
+	if bank.is_empty():
+		bank = QUIZ_BANK.duplicate(true)
 	for i in range(bank.size() - 1, 0, -1):
 		var j := randi_range(0, i)
 		var tmp: Variant = bank[i]

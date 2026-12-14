@@ -207,20 +207,23 @@ $G = ".\tools\Godot4.7.2\Godot_v4.7.2-stable_win64_console.exe"
 
 ## 4. 角色表
 
-`data/characters.json` 里已建档 8 位（数值：好感 / 信任 / `special` 专属字段）：
+`data/characters.json` 里已建档 11 位（数值：好感 / 信任 / `special` 专属字段）：
 
 | id | 名字 | 定位 | special 字段 | 线路形态 |
 |---|---|---|---|---|
 | `xingqi` | 星琪 | 白毛萝莉，妹妹，白化病，《星缘》持有者，「公主」 | `seal_layer`（封印层数） | normal |
 | `xingying` | 星颖 | 蓝毛姐姐，佩匕首，武力值高，护卫 | `red_eye_active`（赤瞳） | **blood** |
-| `xingjing` | 星镜 | 口罩，诊断/观察（建档名误写「星境」，见 §13.2） | `diagnosis_reputation` | normal |
-| `xingzhi` | 星芷 | 黑客/数学天才，16℃ 房间，好感 10 开门 | — | **digital** |
-| `xingyue` | 星月 | 实验狂，试管云雾 | — | normal |
-| `xingjue` | 星绝 | 教室小卖部，辣条/二手手机 | — | normal |
-| `xingqi2` | 星淇 | 同名异体，夜线 | — | **night** |
-| `xingzhou` | 星洲 | 舍友，罢工青年，反体制 | — | normal |
+| `xingjing` | 星镜 | 口罩，诊断/观察 | `diagnosis_reputation` | normal |
+| `xingzhi` | 星芷 | 黑客/数学天才，16℃ 房间，好感 10 开门 | `cams_hacked` | **digital** |
+| `xingyue` | 星月 | 实验狂，试管云雾 | `recipes_unlocked` | normal |
+| `xingjue` | 星绝 | 教室小卖部，辣条/二手手机 | `trade_count` | normal |
+| `xingqi2` | 星淇 | 同名异体，夜线 | `night_pass` | **night** |
+| `xingzhou` | 星洲 | 舍友，罢工青年，反体制 | `mobilized` | normal |
+| `xingran` | 星然 | 高马尾，开朗，想当美术大师 | `paintings` | normal |
+| `mu_teacher` | 穆老师 | 一班老师，人称「老牧师」，管得极松 | `laxness` | normal |
+| `xiaobai` | 小白 | 认人的白鸽，鸽子家族线索 | `pigeon_bond` | normal |
 
-> 待建档：**星然**（美术，必须进 `characters.json` 才能走好感）、**穆老师**（老牧师）、**小白**（白鸽）。
+> `xingran` / `mu_teacher` / `xiaobai` 已建档，可正常走好感与 `add_affection`；`xingjing` 的错字「星境」已改为**星镜**。
 
 ---
 
@@ -602,13 +605,13 @@ EventManager.event_fired ──────────► CampusScene._on_event
 
 | 文件 | 内容 | 现状 |
 |---|---|---|
-| `characters.json` | 8 位角色 + special | 缺星然、老牧师、小白 |
+| `characters.json` | 11 位角色 + special | 星然 / 穆老师 / 小白已建档 |
 | `routes.json` | 8 条线，unlock 60 | 线路模块 `RouteXxx` 未实现 |
 | `campus_forms.json` | 4 形态 | 已接 `apply_form()` |
 | `status_effects.json` | 4 状态 | 已接 |
 | `skills.json` | `basic_strike` / `red_eye` | **未接战斗** |
 | `items.json` | `bread` / `bandage` | 有数据无 UI |
-| `questions.json` | 3 难度题库 | **题库全空**（quiz 用内置 8 题兜底） |
+| `questions.json` | 3 难度各 5 题 | 已接：quiz 优先读外部题库，空才回退内置 8 题 |
 | `lore_notes.json` | 前日谈·鸽子家族 | `pages` 空 |
 | `ui_text.json` | 全部 UI 文案 + 数值标签 | 已接 |
 | `game/quests.json` | 新手任务五步、目标地图/坐标、完成 flag | 已接 Tab 手账 / 小地图 / 世界标记 |
@@ -713,8 +716,6 @@ EventManager.event_fired ──────────► CampusScene._on_event
 | 位置 | 问题 | 影响 |
 |---|---|---|
 | `campus_main.json` | 星芷教室仍是首次见面短对话 | 「好感 10 开门」的条件门与后续解题剧情待做 |
-| `characters.json` | 缺星然/穆老师/小白；`xingjing` 误写「星境」（应为**星镜**） | 主要角色无法走好感 |
-| `questions.json` | 三难度题库全空 | quiz 不可配置 |
 | `MapEditor.gd` | `actions` 只能手写 JSON，无可视化 action 编辑行 | 建完框还要改文件，闭环差一步 |
 | `StoryEditor.gd` | 选项 `next` 只能手填 id（无下拉） | 手滑写错静默收尾 |
 | `Storage.gd` | `migrate()` 需手动调用 | 老档换目录要手动搬 |
@@ -788,6 +789,12 @@ EventManager.event_fired ──────────► CampusScene._on_event
 ---
 
 ## 17. 更新记录
+
+- **2026-12-14（数据补全：角色建档 / 题库配置化 / 交接校验）**：
+  - **角色建档**：`characters.json` 补齐 `xingran`（星然）、`mu_teacher`（穆老师）、`xiaobai`（小白），`xingjing` 错字「星境」改为 **星镜**；三者现在可正常走好感与 `add_affection`。
+  - **题库配置化**：`questions.json` 三难度各填 5 题；`MinigameLayer._pick_quiz()` 改为**优先读外部题库**（按 `difficulty`，缺省 `default_difficulty`），为空才回退内置 `QUIZ_BANK`。
+  - **交接校验**：`gh_sync.py --status` 复核远端与本地 tree 一致；交接总结里「stats_enable 仍 pass」「door_swim-pool/星芷 actions 空」两条已在上一提交修复，以当前代码为准。
+  - **回归**：五套自检全部 `PASS`。
 
 - **2026-12-14（自主扩展：可逛校园 + 新手任务 + 玩家前端）**：
   - **地图闭环**：新增校园→主教学楼/实验楼入口、走廊→101 教室、教室→走廊、一楼↔二楼图书馆；修正各地图返回出生点。

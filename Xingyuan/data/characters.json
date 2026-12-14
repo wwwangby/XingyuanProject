@@ -15,7 +15,7 @@
     "route_locked": false
   },
   "xingjing": {
-    "name": "星境",
+    "name": "星镜",
     "affection": 0,
     "trust": 0,
     "special": { "diagnosis_reputation": 0 },
@@ -54,6 +54,27 @@
     "affection": 0,
     "trust": 0,
     "special": { "mobilized": 0 },
+    "route_locked": false
+  },
+  "xingran": {
+    "name": "星然",
+    "affection": 0,
+    "trust": 0,
+    "special": { "paintings": 0 },
+    "route_locked": false
+  },
+  "mu_teacher": {
+    "name": "穆老师",
+    "affection": 0,
+    "trust": 0,
+    "special": { "laxness": 0 },
+    "route_locked": false
+  },
+  "xiaobai": {
+    "name": "小白",
+    "affection": 0,
+    "trust": 0,
+    "special": { "pigeon_bond": 0 },
     "route_locked": false
   }
 }

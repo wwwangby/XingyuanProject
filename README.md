@@ -40,6 +40,12 @@
 >
 > **关于「目前无法访问 SmartScreen / 文件类型 @@FileType@@」弹窗**：那是 Windows 对无签名 *脚本类型* 的联网校验（本机到微软校验服务的连接被重置，它只能让你手点），不是程序报错。`启动星缘.exe` 是用本机 `csc` 编译的原生启动器（无数字签名、无 Zone.Identifier），双击它**不会**被拦。源码在 `tools/launcher_win/Launcher.cs`，想重新编译见 `Xingyuan/README.md` §2.1。
 
+## 本次更新（2026-12-14 · 数据补全）
+
+- **角色建档**：`characters.json` 补齐星然 / 穆老师 / 小白，`xingjing` 错字「星境」改为**星镜**。
+- **题库配置化**：`questions.json` 三难度各 5 题；quiz 优先读外部题库，为空才回退内置。
+- **交接校验**：远端与本地 tree 一致（IN SYNC）；交接里「stats_enable 仍 pass」「星芷/游泳馆 actions 空」已在上批修复。
+
 ## 本次更新（2026-12-14 · 自主扩展）
 
 **校园探索已形成可玩闭环**，详见 [Xingyuan/README.md](Xingyuan/README.md)：
