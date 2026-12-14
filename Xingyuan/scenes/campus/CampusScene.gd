@@ -32,6 +32,8 @@ var _room_label: Label
 var _form_label: Label
 var _map_label: Label
 var _hint_label: Label
+var _interact_label: Label
+var _active_trigger: Dictionary = {}
 var _player_sprite: Sprite2D
 var _controls_label: Label
 var _dialogue_box: CanvasLayer
@@ -66,12 +68,14 @@ func _ready() -> void:
 	if ids.size() > 0:
 		first_map = str(ids[0])
 	load_map(first_map)
-	var chapter_ids := StoryManager.get_chapter_ids()
-	if chapter_ids.size() > 0 and str(chapter_ids[0]) == "prologue":
-		_call_deferred_queue("chapter", {"id": "prologue"})
 	var cli := OS.get_cmdline_args() + OS.get_cmdline_user_args()
+	var chapter_ids := StoryManager.get_chapter_ids()
+	if chapter_ids.size() > 0 and str(chapter_ids[0]) == "prologue" and "--map-smoke" not in cli:
+		_call_deferred_queue("chapter", {"id": "prologue"})
 	if "--smoke" in cli:
 		call_deferred("run_smoke_test")
+	if "--map-smoke" in cli:
+		call_deferred("run_map_smoke_test")
 	if "--editor-smoke" in cli:
 		call_deferred("run_editor_smoke_test")
 	if "--shot" in cli:
@@ -163,6 +167,18 @@ func _build_hud() -> void:
 	_hint_label.add_theme_color_override("font_color", Color(0.68, 0.80, 0.96, 1.0))
 	_hint_label.text = "WASD 移动 · Shift 疾跑 · B 状态书 · F9 开发面板 · F8 地图编辑 · F7 剧情编辑"
 
+	# 触发器交互提示（底部居中）：站在触发器里才出现，按 F 触发。
+	_interact_label = Label.new()
+	_interact_label.name = "InteractHint"
+	_interact_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_interact_label.size = Vector2(720, 34)
+	_interact_label.visible = false
+	_style_hud_label(_interact_label, 20)
+	_interact_label.add_theme_color_override("font_color", Color(1.0, 0.93, 0.55, 1.0))
+	_interact_label.add_theme_color_override("font_outline_color", Color(0.08, 0.06, 0.02, 1.0))
+	_interact_label.add_theme_constant_override("outline_size", 6)
+	hud.add_child(_interact_label)
+
 	_controls_label = Label.new()
 	_controls_label.name = "ControlsHint"
 	_controls_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -217,6 +233,8 @@ func _build_hud() -> void:
 func _physics_process(delta: float) -> void:
 	if DialogueManager.is_playing() or StoryManager.current_node_id != "":
 		_player.velocity = Vector2.ZERO
+		if _interact_label != null:
+			_interact_label.visible = false
 		return
 	var direction := Vector2.ZERO
 	if Input.is_action_pressed("move_left"):
@@ -230,41 +248,94 @@ func _physics_process(delta: float) -> void:
 	if direction == Vector2.ZERO:
 		_player.velocity = Vector2.ZERO
 		GameState.add_stat("stamina", STAMINA_REGEN * delta)
-		return
-	direction = direction.normalized()
-	var sprinting := Input.is_action_pressed("sprint") and GameState.get_stat("stamina") > 0.0
-	var speed := SPRINT_SPEED if sprinting else PLAYER_SPEED
-	_player.velocity = direction * speed
-	_player.move_and_slide()
-	_keep_player_in_view()
-	if sprinting:
-		GameState.add_stat("stamina", -STAMINA_DRAIN * delta)
-		_sprint_accum += delta
-		if _sprint_accum >= SPRINT_TIRED_SECONDS:
-			_sprint_accum = 0.0
-			StatusEffectManager.apply("tired")
 	else:
-		GameState.add_stat("stamina", STAMINA_REGEN * delta)
-	_check_triggers()
+		direction = direction.normalized()
+		var sprinting := Input.is_action_pressed("sprint") and GameState.get_stat("stamina") > 0.0
+		var speed := SPRINT_SPEED if sprinting else PLAYER_SPEED
+		_player.velocity = direction * speed
+		_player.move_and_slide()
+		_keep_player_in_view()
+		if sprinting:
+			GameState.add_stat("stamina", -STAMINA_DRAIN * delta)
+			_sprint_accum += delta
+			if _sprint_accum >= SPRINT_TIRED_SECONDS:
+				_sprint_accum = 0.0
+				StatusEffectManager.apply("tired")
+		else:
+			GameState.add_stat("stamina", STAMINA_REGEN * delta)
+	# 触发器 = 「踩进区域 → 底部提示 → 按 F 触发」。不再自动触发。
+	_update_trigger_prompt()
+	if Input.is_action_just_pressed("interact"):
+		_try_interact()
 
-func _check_triggers() -> void:
-	var hits := MapManager.check_triggers(_player.position)
-	for trigger in hits:
-		if not (trigger is Dictionary):
-			continue
-		var actions: Variant = trigger.get("actions", [])
-		if actions is Array:
-			MapManager.apply_actions(actions, {"trigger_id": str(trigger.get("id", "")), "label": str(trigger.get("label", ""))})
-			break
+## 刷新「踩到触发器」的底部提示。编辑器打开时不提示，避免和编辑指令打架。
+func _update_trigger_prompt() -> void:
+	if _interact_label == null:
+		return
+	if _map_editor != null and _map_editor.is_active():
+		_interact_label.visible = false
+		_active_trigger = {}
+		return
+	var hits := MapManager.get_triggers_at(_player.position)
+	if hits.is_empty():
+		_active_trigger = {}
+		_interact_label.visible = false
+		return
+	var trigger: Dictionary = hits[0]
+	_active_trigger = trigger
+	var label := str(trigger.get("label", trigger.get("id", "")))
+	if label == "":
+		label = str(trigger.get("id", "交互点"))
+	var type_name := _trigger_type_name(trigger)
+	var vp := get_viewport_rect().size
+	_interact_label.position = Vector2(vp.x * 0.5 - _interact_label.size.x * 0.5, vp.y - 104.0)
+	_interact_label.text = "按 F " + type_name + " · " + label
+	_interact_label.visible = true
+
+## 触发器语义分类：传送（切地图/教室/小游戏/位移）vs 对话（章节/节点图）。
+func _trigger_type_name(trigger: Dictionary) -> String:
+	var kind := str(trigger.get("kind", ""))
+	if kind in ["teleport", "door", "map"]:
+		return "传送"
+	if kind in ["dialogue", "npc", "chapter"]:
+		return "对话"
+	var actions: Variant = trigger.get("actions", [])
+	if actions is Array:
+		for action in actions:
+			if not (action is Dictionary):
+				continue
+			var ty := str(action.get("type", ""))
+			if ty in ["map", "classroom", "minigame", "spawn", "spawn_at", "move", "return_map"]:
+				return "传送"
+			if ty in ["chapter", "dialogue"]:
+				return "对话"
+	return "交互"
+
+## 按 F 触发当前所在触发器：执行 actions；一次性触发器随即冻结。
+func _try_interact() -> void:
+	if _map_editor != null and _map_editor.is_active():
+		return
+	var hits := MapManager.get_triggers_at(_player.position)
+	if hits.is_empty():
+		return
+	var trigger: Dictionary = hits[0]
+	var actions: Variant = trigger.get("actions", [])
+	if actions is Array and not actions.is_empty():
+		MapManager.apply_actions(actions, {"trigger_id": str(trigger.get("id", "")), "label": str(trigger.get("label", ""))})
+	if not bool(trigger.get("repeatable", false)):
+		MapManager.set_trigger_active(str(trigger.get("id", "")), false)
+	_active_trigger = {}
+	_interact_label.visible = false
 
 func load_map(map_id: String) -> void:
 	if not MapManager.load_map(map_id):
 		return
 	current_map_id = map_id
 	current_scene_id = map_id
-	_rebuild_map_visuals()
+	# 先让编辑器把 map_edits 覆盖层合入 current_map，再据此重建可视/碰撞体。
 	if _map_editor != null:
 		_map_editor.bind_map(map_id)
+	_rebuild_map_visuals()
 
 func _on_map_loaded(_map_id: String, _map_data: Dictionary) -> void:
 	_player.position = MapManager.get_spawn()
@@ -307,6 +378,7 @@ func _rebuild_map_visuals() -> void:
 			_draw_decoration(decoration)
 	for box in MapManager.get_collision_boxes():
 		_draw_rect(_collision_layer, box, Color(0.95, 0.72, 0.42, 0.10))
+		_add_collision_body(box)
 	for trigger in MapManager.get_triggers():
 		var rect: Variant = trigger.get("rect", []) if trigger is Dictionary else []
 		if rect is Array and rect.size() >= 4:
@@ -345,6 +417,26 @@ func _draw_rect(parent: Node2D, rect: Variant, color: Color) -> void:
 	r.size = Vector2(float(rect[2]), float(rect[3]))
 	r.color = color
 	parent.add_child(r)
+
+## 把 collision_boxes 里的 [x,y,w,h] 真正建成 StaticBody2D 墙体，玩家 move_and_slide 无法穿过。
+func _add_collision_body(box: Variant) -> void:
+	if not (box is Array) or box.size() < 4:
+		return
+	var w := float(box[2])
+	var h := float(box[3])
+	if w <= 0.0 or h <= 0.0:
+		return
+	var body := StaticBody2D.new()
+	body.name = "Wall"
+	body.collision_layer = 1
+	body.collision_mask = 1
+	var shape := CollisionShape2D.new()
+	var rect_shape := RectangleShape2D.new()
+	rect_shape.size = Vector2(w, h)
+	shape.shape = rect_shape
+	body.position = Vector2(float(box[0]) + w * 0.5, float(box[1]) + h * 0.5)
+	body.add_child(shape)
+	_collision_layer.add_child(body)
 
 func _keep_player_in_view() -> void:
 	var world_size := MapManager.get_world_size()
@@ -544,6 +636,7 @@ func _on_request_editor_toggle() -> void:
 
 func _on_request_map_save() -> void:
 	if _map_editor != null and _map_editor.save_edits():
+		_rebuild_map_visuals()
 		_hint_label.text = "地图编辑已保存到 " + Storage.display("map_edits/" + current_map_id + ".json")
 	else:
 		_hint_label.text = "保存失败：未绑定地图"
@@ -700,6 +793,11 @@ func run_editor_smoke_test() -> void:
 		print("[EDITOR] map_save_ok=", ok_map_save, " path=", _map_editor._edit_path(current_map_id))
 		_map_editor.clear_edits()
 		_map_editor.apply_to_map()
+		# 自检不留副作用：删掉刚写出的 map_edits，避免下次启动读到污染数据。
+		var cleanup_path := Storage.path("map_edits/" + current_map_id + ".json")
+		if FileAccess.file_exists(cleanup_path):
+			DirAccess.remove_absolute(cleanup_path)
+		_rebuild_map_visuals()
 	var ok_story := false
 	var ok_overlay := false
 	if _story_editor != null:
@@ -722,6 +820,35 @@ func run_editor_smoke_test() -> void:
 		ok_overlay = ok_overlay and not stored
 	var passed := ok_rect and ok_conv and ok_sel and ok_map_save and ok_story and ok_overlay
 	print("[EDITOR] RESULT: ", "PASS" if passed else "FAIL")
+	get_tree().quit(0 if passed else 1)
+
+
+func run_map_smoke_test() -> void:
+	print("[MAP] chain: collision bodies -> trigger prompt -> F interact")
+	var boxes := MapManager.get_collision_boxes()
+	var bodies := 0
+	for child in _collision_layer.get_children():
+		if child is StaticBody2D:
+			bodies += 1
+	var collision_ok := bodies == boxes.size() and boxes.size() > 0
+	print("[MAP] boxes=", boxes.size(), " static_bodies=", bodies, " collision_ok=", collision_ok)
+	var trig: Dictionary = {}
+	for t in MapManager.get_triggers():
+		if t is Dictionary and str(t.get("id", "")) == "trig_greeting_gate":
+			trig = t
+	var prompt_ok := false
+	var fire_ok := false
+	if not trig.is_empty():
+		var rect: Array = trig["rect"]
+		_player.position = Vector2(float(rect[0]) + float(rect[2]) * 0.5, float(rect[1]) + float(rect[3]) * 0.5)
+		_update_trigger_prompt()
+		prompt_ok = _interact_label.visible and _interact_label.text.find("F") >= 0
+		print("[MAP] prompt_visible=", _interact_label.visible, " text=", _interact_label.text)
+		_try_interact()
+		fire_ok = StoryManager.current_id == "greeting_gate" or StoryManager.current_node_id != ""
+		print("[MAP] chapter_after_interact=", StoryManager.current_id, " node=", StoryManager.current_node_id)
+	var passed := collision_ok and prompt_ok and fire_ok
+	print("[MAP] RESULT: ", "PASS" if passed else "FAIL")
 	get_tree().quit(0 if passed else 1)
 
 

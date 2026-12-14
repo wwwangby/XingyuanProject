@@ -9,7 +9,7 @@
 **直接双击 `启动星缘.exe` 即可运行游戏**（引擎已随项目内置于 `tools/Godot4.7.2/`，无需安装 Godot）。
 - 图形版：`启动星缘.exe`（或 `启动星缘.lnk`；桌面也有 `星缘.lnk`）　|　控制台排错版：`启动星缘_调试.bat`
 - 手动：\tools/Godot4.7.2/Godot_v4.7.2-stable_win64.exe --path Xingyuan 或用该引擎打开 Xingyuan/project.godot 后按 F5。
-- 操作：方向键移动、Shift 疾跑、B 状态书、**F9 开发工具面板**（默认隐藏，按 F9 呼出）、**F8 地图编辑器**、空格推进对话。F9 面板含存档/读档、像素地图重建与地图编辑保存/导出。
+- 操作：方向键移动、Shift 疾跑、**F 与脚下触发器交互（传送 / 对话）**、B 状态书、**F9 开发工具面板**（默认隐藏，按 F9 呼出）、**F8 地图编辑器**、空格推进对话。F9 面板含存档/读档、像素地图重建与地图编辑保存/导出。
 
 > 说明：Godot 4.7.2 引擎二进制体积较大，未纳入 Git 仓库。若从 GitHub clone 后 tools/Godot4.7.2/ 不存在，请从 https://godotengine.org/download 下载 Godot 4.7.2 Windows 64 位，把 Godot_v4.7.2-stable_win64.exe 与 _console.exe 放到该目录；或直接用系统已安装的 Godot 打开 Xingyuan/project.godot 按 F5。当前工作区已内置引擎，双击 bat 即可运行。
 
@@ -39,6 +39,17 @@
 > 引擎本体在 `tools\Godot4.7.2\`（便携版，不用另外安装 Godot）。
 >
 > **关于「目前无法访问 SmartScreen / 文件类型 @@FileType@@」弹窗**：那是 Windows 对无签名 *脚本类型* 的联网校验（本机到微软校验服务的连接被重置，它只能让你手点），不是程序报错。`启动星缘.exe` 是用本机 `csc` 编译的原生启动器（无数字签名、无 Zone.Identifier），双击它**不会**被拦。源码在 `tools/launcher_win/Launcher.cs`，想重新编译见 `Xingyuan/README.md` §14。
+
+## 本次更新（2026-12-14）
+
+**碰撞箱 / 触发器落到玩法层**（详见 [Xingyuan/README.md](Xingyuan/README.md) §6）：
+
+- **碰撞箱真实阻挡**：每个 `collision_boxes` 的 `[x,y,w,h]` 生成 `StaticBody2D + CollisionShape2D`，玩家 `move_and_slide()` 撞墙即停、沿墙滑动，**不再穿墙**。
+- **触发器 = 踩到 → 按 F**：新增 `interact = KEY_F`；站进区域底部提示「按 F 传送 / 对话 · 标签」，按 F 执行 `actions`；一次性触发器执行后才冻结（不再未按 F 就先失效）。
+- **两类触发器**：`kind ∈ {door,teleport,map}` 或含切图动作 → **传送**；`kind ∈ {npc,dialogue,chapter}` 或含 chapter 动作 → **对话**。走廊 101/102 门（`kind:door`）按 F 进教室即属此类。
+- **F8 编辑器**：鼠标在底图上拖拽即框选区域，`1/2` 选触发器（青）/碰撞箱（橙），`T` 改判类型，`E` 改标签与 `actions`，差分保存到 `user_data/map_edits/`，不动 `res://` 原图。
+- **新增 `--map-smoke` 自检**（碰撞体数量 / 按 F 提示 / 按 F 触发章节），五套自检全部 `PASS`。
+- **README 重写**：[Xingyuan/README.md](Xingyuan/README.md) 增补「碰撞箱与触发器（前端核心）」整章，修正地图 / 碰撞箱数量等过时描述。
 
 ## 本次更新（2026-12-12 夜）
 

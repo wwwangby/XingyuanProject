@@ -110,6 +110,23 @@ func check_triggers(player_pos: Vector2) -> Array:
 		hits.append(trigger)
 	return hits
 
+## 只查询、不产生副作用（不冻结一次性触发器）。供「踩到 → 按 F 交互」模型使用。
+func get_triggers_at(player_pos: Vector2) -> Array:
+	var hits: Array = []
+	for trigger in get_triggers():
+		if not (trigger is Dictionary):
+			continue
+		var tid := str(_dget(trigger, "id", ""))
+		if not is_trigger_active(tid, bool(_dget(trigger, "active", true))):
+			continue
+		var rect: Variant = _dget(trigger, "rect", [])
+		if not (rect is Array) or rect.size() < 4:
+			continue
+		var r := Rect2(float(rect[0]), float(rect[1]), float(rect[2]), float(rect[3]))
+		if r.has_point(player_pos):
+			hits.append(trigger)
+	return hits
+
 func apply_actions(actions: Array, context: Dictionary = {}) -> void:
 	for action in actions:
 		if not (action is Dictionary):
