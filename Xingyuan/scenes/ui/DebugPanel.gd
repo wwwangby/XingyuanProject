@@ -201,10 +201,19 @@ func _on_action(action: String, arg: Variant) -> void:
 			MapManager.load_maps()
 
 		"smoke":
-			var root := get_tree().current_scene
-			if root != null and root.has_method("run_smoke_test"):
-				root.call("run_smoke_test")
+			var target: Node = get_tree().current_scene
+			if target != null and not target.has_method("run_smoke_test"):
+				target = _find_runner(target)
+			if target != null and target.has_method("run_smoke_test"):
+				target.call("run_smoke_test")
 	_refresh()
+
+func _find_runner(root: Node) -> Node:
+	for child in root.find_children("*", "", true, false):
+		if child.has_method("run_smoke_test"):
+			return child
+	return null
+
 
 func _refresh() -> void:
 	var status_text := ", ".join(GameState.statuses)

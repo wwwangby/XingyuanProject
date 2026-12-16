@@ -82,24 +82,28 @@
 
 ## 2. 如何运行
 
-### 2.1 三种启动方式
+### 2.1 启动方式（唯一入口）
 
 | 方式 | 位置 | 说明 |
 |---|---|---|
-| **启动器（首选）** | 项目根 `启动星缘.exe` / `启动星缘.lnk` / 桌面 `星缘.lnk` | 本机 `csc` 编出的原生启动器（约 66 KB，无数字签名、无 Zone.Identifier），内部直接拉起 Godot。**不触发 SmartScreen**，无控制台窗口 |
-| 批处理 | `启动星缘.bat`（图形）/ `启动星缘_调试.bat`（带控制台日志） | 兼容 / 排错用。双击 `.bat` 可能触发一次 SmartScreen（见 §2.3） |
+| **启动器（唯一）** | 项目根 `启动星缘.exe` | 已用本机自签名证书签名（发行者 **Xingyuan Studio**），双击直接拉起 Godot；`--debug` 切控制台引擎看日志 |
 | 手动 | 见下方命令 | 调试 / CI 用 |
 
+> 旧的 `启动星缘.bat` / `启动星缘_调试.bat` / `启动星缘.lnk` 已归档到 `tools/launcher_win/legacy/`，**根目录只保留一个入口**。
+
 ```powershell
-# 手动直调引擎（图形）
+# 单入口（推荐）
+.\启动星缘.exe
+
+# 控制台排错（完整 stdout/stderr）
+.\启动星缘.exe --debug
+
+# 手动直调引擎
 .\tools\Godot4.7.2\Godot_v4.7.2-stable_win64.exe --path Xingyuan
-
-# 或用已装 Godot 打开工程
-#   打开 Xingyuan/project.godot → 按 F5
-
-# 控制台排错（完整 stdout/stderr，报错首选）
-.\启动星缘_调试.bat
 ```
+
+启动后先进**主菜单**：`新游戏 / 读取存档 / 设置 / 退出游戏`，从菜单进入校园。
+主菜单源码 `scenes/ui/MainMenu.gd/tscn`，`run/main_scene` 指向它；自检参数（`--smoke` 等）会跳过菜单直进游戏，CI 不受影响。
 
 启动器源码在 `tools/launcher_win/Launcher.cs`（`--debug` 切 console 引擎，`--smoke` 直通自检）。重新编译：
 
@@ -647,7 +651,71 @@ EventManager.event_fired ──────────► CampusScene._on_event
 
 ### 11.3 F7 剧情节点编辑器 `StoryEditor.gd`
 
-不碰 JSON，在游戏里现编章节/台词/选项/分支效果，存完立刻能跑。可编辑 `speaker / portrait / background / text / next / options / effects`；保存写 `story_edits/<graph_id>.json` 覆盖层，可「写回 res://」转正。
+不碰 JSON，在游戏里现编章节/台词/选项/分支效果，存完立刻能跑。`F7` 开关。
+
+#### 界面分区
+- **左列「章节 / 对话图」**：所有已加载的图。`章节·` 带 `next` 可切场景；`对话·` 是纯节点图。
+- **中列「节点列表」**：当前图的所有节点 id；上方显示 `起始节点`。
+- **右列「节点编辑区」**：编辑选中节点的字段与选项。
+
+#### 每个按钮 / 控件的作用
+
+| 控件 | 作用 | 怎么用 |
+|---|---|---|
+| `新建章节…` | 新建一张图 | 填图 id（如 `ch01_meet`），确定后进入空图，先加节点 |
+| `加节点` | 新增一个节点 | 自动生成 `n1/n2…` id，加入中列列表 |
+| `删节点` | 删除当前选中节点 | 会同时断开指向它的 `next`，慎用 |
+| `重新扫描数据` | 重新从 `res://` 与覆盖层加载全部图 | 外部改了 JSON 后点它刷新列表 |
+| `设为起始` | 把选中节点设为 `start_node` | 章节从该节点开始播 |
+| 节点列表点选 | 选中要编辑的节点 | 右侧字段随之载入 |
+| `说话人` | 该句的说话人 | 留空 = 旁白；填角色名（如 `星琪`） |
+| `立绘` | 立绘 FileID | 写 `sprite/xingqi`；缺图会回退 `player.jpg` |
+| `背景` | 背景 FileID | 写 `bg/classroom`；留空 = 保持不变 |
+| `台词` | 这一节点的正文 | 多行文本，允许换行 |
+| `下一节点`（下拉） | 本节点结束后去哪 | 选目标节点 id；选「（结束）」= `next: null` 收尾 |
+| `进入时 effects（JSON 数组）` | 进入节点时执行的副作用 | 见下方示例，必须是 JSON 数组 |
+| `选项` | 选项区标题 | 有选项时优先走选项，忽略「下一节点」 |
+| `加选项` | 给当前节点加一个选项 | 每个选项有：文本 / 跳到 / 效果 |
+| `删项` | 删除当前选中的选项 | — |
+| `应用字段到节点` | 把右侧编辑内容写回内存中的节点 | **改完先点它**，否则保存的是旧值 |
+| `保存（覆盖层）` | 写入 `story_edits/<图id>.json` | 不污染 `res://` 原稿，随开随用 |
+| `立即试玩` | 用当前内存里的图直接播放 | 快速验证台词/分支 |
+| `写回 res://` | 把覆盖层合并写回原始 JSON | **转正**才用；默认不用 |
+| `关闭（F7）` | 收起编辑器 | — |
+
+#### 标准流程（改一段剧情）
+1. `F7` 打开 → 左列选图（如 `对话·librarian`）。
+2. 中列点节点 → 右侧改 `说话人 / 台词 / 下一节点`。
+3. 点 `应用字段到节点`。
+4. 点 `立即试玩` 看效果；满意再点 `保存（覆盖层）`。
+5. 想让改动永久进仓库，再点 `写回 res://`（或用文件方式改 JSON）。
+
+#### 加选项（举例）
+1. 选中一个节点 → 点 `加选项`；
+2. 选项文本填「接受她的帮助」；
+3. 跳到选 `n5b`；
+4. 效果填：
+   ```json
+   [{"type":"add_affection","char":"xingqi","value":2}]
+   ```
+5. 再加一个选项「礼貌拒绝」→ 跳到 `n5a`，效果 `[{"type":"flag","key":"route_xingqi","value":false}]`；
+6. `应用字段到节点` → `立即试玩` → `保存（覆盖层）`。
+
+#### effects 速查（可直接填 JSON 数组）
+| 效果 | 写法 |
+|---|---|
+| 加好感 | `{"type":"add_affection","char":"xingqi","value":2}` |
+| 加信任 | `{"type":"add_trust","char":"xingqi","value":1}` |
+| 改数值 | `{"type":"stat","op":"add","stat":"mental","value":3}` |
+| 加 IQ | `{"type":"add_iq","source":"academic","value":0.2}` |
+| 写分支 | `{"type":"flag","key":"met_xingzhi","value":true}` |
+| 加状态 | `{"type":"add_status","status":"tired"}` |
+| 加物品 | `{"type":"add_item","item":"bread","value":1}` |
+
+#### 注意
+- `下一节点` 的「（结束）」等价于 JSON 的 **`null`**；手写 JSON 时**不能写成字符串 `"null"`**（会导致静默收尾）。
+- 覆盖层优先于 `res://` 原稿；「写回 res://」会把覆盖层固化并删除覆盖层。
+- 图里的节点 id 只在单图内有效，跨图跳转请用触发器 `chapter:/dialogue:`。
 
 ### 11.4 玩家侧前端
 
@@ -659,7 +727,14 @@ EventManager.event_fired ──────────► CampusScene._on_event
 & $G --path Xingyuan -- --shot            # 主场景一张 → tools/shot_campus.png
 & $G --path Xingyuan -- --shot-editors    # 两个编辑器各一张
 & $G --path Xingyuan -- --shot-world      # 校园 / 走廊 / 手账 / 教室四张
+& $G --path Xingyuan -- --shot-menu       # 主菜单一张 → tools/shot_main_menu.png
 ```
+
+### 11.6 主菜单 `MainMenu.gd/tscn`
+
+`run/main_scene` 指向 `scenes/ui/MainMenu.tscn`。进入时读 `settings.json` 应用全屏/音量；按钮：
+`新游戏`（清空运行时后进校园，自动播序章）、`读取存档`（有档则载入并跳过序章直接进地图）、`设置`（全屏/主音量/文字速度，保存到 `settings.json`）、`退出游戏`。
+自检参数 `--smoke/--map-smoke/--editor-smoke/--shot*/--shot-menu` 会绕过菜单，保证 CI 与截图脚本行为不变。
 
 ---
 
@@ -789,6 +864,13 @@ EventManager.event_fired ──────────► CampusScene._on_event
 ---
 
 ## 17. 更新记录
+
+- **2026-12-17（主菜单 + 启动器精简签名 + 关键键位修复）**：
+  - **修复 F8/F9/F7 键位错位**：`project.godot` 的 `physical_keycode` 原是 F11/F12/无效值，导致 `F8` 打不开地图编辑器（按 1/2、拖鼠标自然无反应）。改为 F9=4194340、F8=4194339、F7=4194338；`--editor-smoke` 增加键位绑定断言。
+  - **主菜单**：新增 `scenes/ui/MainMenu.gd/tscn`，`run/main_scene` 指向它；含新游戏 / 读取存档 / 设置（全屏、音量、文字速度）/ 退出，从菜单进入校园。自检参数绕过菜单。
+  - **启动器精简**：根目录只保留 `启动星缘.exe`；`.bat`/`_调试.bat`/`.lnk` 归档到 `tools/launcher_win/legacy/`。
+  - **消除“无法验证发布者”**：用本机自签名代码证书给 `启动星缘.exe` 签名，证书加入 CurrentUser 受信任根 + 受信任发布者，`Get-AuthenticodeSignature` 现为 **Valid（Xingyuan Studio）**。
+  - **回归**：五套自检全部 `PASS`；`--shot-menu` 生成主菜单截图。
 
 - **2026-12-14（数据补全：角色建档 / 题库配置化 / 交接校验）**：
   - **角色建档**：`characters.json` 补齐 `xingran`（星然）、`mu_teacher`（穆老师）、`xiaobai`（小白），`xingjing` 错字「星境」改为 **星镜**；三者现在可正常走好感与 `add_affection`。

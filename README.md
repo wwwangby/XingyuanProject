@@ -32,13 +32,21 @@
 
 | 方式 | 位置 |
 |---|---|
-| **双击启动器（首选）** | 项目根 `启动星缘.exe`，或 `启动星缘.lnk` / 桌面 `星缘.lnk` |
-| 双击批处理 | `启动星缘.bat`（图形）/ `启动星缘_调试.bat`（带控制台日志） |
+| **双击启动器（唯一入口）** | 项目根 `启动星缘.exe`（已本机签名，发行者 Xingyuan Studio） |
+| 控制台排错 | `.\启动星缘.exe --debug`（完整日志） |
 | 手动 | `tools\Godot4.7.2\Godot_v4.7.2-stable_win64.exe --path C:\Files\XingyuanProject\Xingyuan` |
 
 > 引擎本体在 `tools\Godot4.7.2\`（便携版，不用另外安装 Godot）。
->
-> **关于「目前无法访问 SmartScreen / 文件类型 @@FileType@@」弹窗**：那是 Windows 对无签名 *脚本类型* 的联网校验（本机到微软校验服务的连接被重置，它只能让你手点），不是程序报错。`启动星缘.exe` 是用本机 `csc` 编译的原生启动器（无数字签名、无 Zone.Identifier），双击它**不会**被拦。源码在 `tools/launcher_win/Launcher.cs`，想重新编译见 `Xingyuan/README.md` §2.1。
+> 旧的 `启动星缘.bat` / `启动星缘_调试.bat` / `启动星缘.lnk` 已归档到 `tools\launcher_win\legacy\`，**根目录只留一个 `.exe`**。
+> `启动星缘.exe` 已用本机自签名证书签名并加入“受信任的根/发布者”，`Get-AuthenticodeSignature` 为 **Valid**，不再弹“无法验证发布者”。源码在 `tools/launcher_win/Launcher.cs`，重编译见 `Xingyuan/README.md` §2.1。
+
+## 本次更新（2026-12-17 · 主菜单 / 单启动器 / 键位修复）
+
+- **主菜单**：启动先进菜单——**新游戏 / 读取存档 / 设置 / 退出**，从菜单进入校园；自检参数绕过菜单。
+- **启动器精简**：根目录只保留一个 `启动星缘.exe`。
+- **签名消弹窗**：`启动星缘.exe` 已本机签名（Xingyuan Studio），受信任根/发布者已导入，签名 **Valid**。
+- **修复地图编辑器打不开**：`project.godot` 的 F8/F9/F7 `physical_keycode` 原为 F11/F12/无效值，已改为正确的 F8/F9/F7；现在按 F8 打开编辑器、`1/2` 切画笔、按住左键拖拽即可框选。
+- **F7 剧情编辑器**：README 增补逐按钮说明与加选项示例。
 
 ## 本次更新（2026-12-14 · 数据补全）
 

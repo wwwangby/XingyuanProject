@@ -62,6 +62,7 @@ var _minigame: CanvasLayer = null
 var _minigame_active := false
 var _story_editor: CanvasLayer
 var _sel_hint: Label
+var skip_intro := false
 
 func _ready() -> void:
 	_build_world()
@@ -84,7 +85,7 @@ func _ready() -> void:
 	load_map(first_map)
 	var cli := OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	var chapter_ids := StoryManager.get_chapter_ids()
-	if chapter_ids.size() > 0 and str(chapter_ids[0]) == "prologue" and "--map-smoke" not in cli and "--shot-world" not in cli:
+	if chapter_ids.size() > 0 and str(chapter_ids[0]) == "prologue" and "--map-smoke" not in cli and "--shot-world" not in cli and not skip_intro:
 		_call_deferred_queue("chapter", {"id": "prologue"})
 	if "--smoke" in cli:
 		call_deferred("run_smoke_test")
@@ -977,8 +978,45 @@ func _on_minigame_closed() -> void:
 	_minigame_active = false
 
 
+func _smoke_key(kc: int) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = kc
+	event.physical_keycode = kc
+	event.pressed = true
+	return event
+
+
+func _smoke_check_binding(action: String, expected: int) -> bool:
+	if not InputMap.has_action(action):
+		return false
+	for event in InputMap.action_get_events(action):
+		if event is InputEventKey:
+			var key_event := event as InputEventKey
+			if key_event.physical_keycode == expected or key_event.keycode == expected:
+				return true
+	return false
+
+
 func run_editor_smoke_test() -> void:
-	print("[EDITOR] chain: map rect -> convert -> save -> story node -> overlay")
+	print("[EDITOR] chain: keybindings -> map rect -> convert -> save -> story node -> overlay")
+	var bind_ok := _smoke_check_binding("map_editor_toggle", KEY_F8) \
+		and _smoke_check_binding("ui_debug_panel", KEY_F9) \
+		and _smoke_check_binding("story_editor_toggle", KEY_F7)
+	print("[EDITOR] keybindings map_editor=F8 debug=F9 story=F7 -> ", bind_ok)
+	# 直接走 MapEditor._unhandled_input，验证 F8 开关与 1/2 切画笔的真实输入路径。
+	var input_ok := false
+	if _map_editor != null:
+		_map_editor.set_active(false)
+		_map_editor._unhandled_input(_smoke_key(KEY_F8))
+		var f8_opens: bool = _map_editor.is_active()
+		_map_editor._unhandled_input(_smoke_key(KEY_1))
+		var mode1: bool = _map_editor.get_mode_name() == "触发器"
+		_map_editor._unhandled_input(_smoke_key(KEY_2))
+		var mode2: bool = _map_editor.get_mode_name() == "碰撞箱"
+		_map_editor._unhandled_input(_smoke_key(KEY_F8))
+		var f8_closes: bool = not _map_editor.is_active()
+		input_ok = f8_opens and mode1 and mode2 and f8_closes
+		print("[EDITOR] input f8_open=", f8_opens, " mode1=", mode1, " mode2=", mode2, " f8_close=", f8_closes)
 	var ok_rect := false
 	var ok_conv := false
 	var ok_sel := false
@@ -1021,7 +1059,7 @@ func run_editor_smoke_test() -> void:
 		var stored := StoryManager.chapters.has(gid)
 		print("[EDITOR] overlay_dropped=", not stored)
 		ok_overlay = ok_overlay and not stored
-	var passed := ok_rect and ok_conv and ok_sel and ok_map_save and ok_story and ok_overlay
+	var passed := bind_ok and input_ok and ok_rect and ok_conv and ok_sel and ok_map_save and ok_story and ok_overlay
 	print("[EDITOR] RESULT: ", "PASS" if passed else "FAIL")
 	get_tree().quit(0 if passed else 1)
 
