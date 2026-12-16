@@ -8,6 +8,7 @@ signal changed()
 signal saved(map_id: String)
 signal rects_changed()
 signal selection_changed(info: Dictionary)
+signal active_changed(active: bool)
 
 enum MODE { TRIGGER, COLLISION }
 
@@ -168,6 +169,7 @@ func set_active(value: bool) -> void:
 	if not value and _props != null:
 		_props.hide()
 	queue_redraw()
+	active_changed.emit(value)
 
 
 func is_active() -> bool:

@@ -86,23 +86,24 @@
 
 | 方式 | 位置 | 说明 |
 |---|---|---|
-| **启动器（唯一）** | 项目根 `启动星缘.exe` | 已用本机自签名证书签名（发行者 **Xingyuan Studio**），双击直接拉起 Godot；`--debug` 切控制台引擎看日志 |
+| **启动器（唯一）** | 项目根 `启动星缘.cmd` | 直接拉起 Godot（不经 ShellExecute），**不弹“无法验证发布者”**；`--debug` 切控制台引擎看日志 |
 | 手动 | 见下方命令 | 调试 / CI 用 |
 
-> 旧的 `启动星缘.bat` / `启动星缘_调试.bat` / `启动星缘.lnk` 已归档到 `tools/launcher_win/legacy/`，**根目录只保留一个入口**。
+> 旧的 `启动星缘.exe`（已本机签名）/`启动星缘.bat`/`启动星缘_调试.bat`/`启动星缘.lnk` 已归档到 `tools/launcher_win/`，**根目录只保留一个 `.cmd` 入口**。
 
 ```powershell
 # 单入口（推荐）
-.\启动星缘.exe
+.\启动星缘.cmd
 
 # 控制台排错（完整 stdout/stderr）
-.\启动星缘.exe --debug
+.\启动星缘.cmd --debug
 
 # 手动直调引擎
 .\tools\Godot4.7.2\Godot_v4.7.2-stable_win64.exe --path Xingyuan
 ```
 
 启动后先进**主菜单**：`新游戏 / 读取存档 / 设置 / 退出游戏`，从菜单进入校园。
+「读取存档」会先弹出存档列表（显示存档时间与章节），确认后再读取，不会直接进入游戏。
 主菜单源码 `scenes/ui/MainMenu.gd/tscn`，`run/main_scene` 指向它；自检参数（`--smoke` 等）会跳过菜单直进游戏，CI 不受影响。
 
 启动器源码在 `tools/launcher_win/Launcher.cs`（`--debug` 切 console 引擎，`--smoke` 直通自检）。重新编译：
@@ -733,7 +734,7 @@ EventManager.event_fired ──────────► CampusScene._on_event
 ### 11.6 主菜单 `MainMenu.gd/tscn`
 
 `run/main_scene` 指向 `scenes/ui/MainMenu.tscn`。进入时读 `settings.json` 应用全屏/音量；按钮：
-`新游戏`（清空运行时后进校园，自动播序章）、`读取存档`（有档则载入并跳过序章直接进地图）、`设置`（全屏/主音量/文字速度，保存到 `settings.json`）、`退出游戏`。
+`新游戏`（清空运行时后进校园，自动播序章）、`读取存档`（先弹出存档列表，显示时间与章节，点选后载入并跳过序章）、`设置`（全屏/主音量/文字速度，保存到 `settings.json`）、`退出游戏`。
 自检参数 `--smoke/--map-smoke/--editor-smoke/--shot*/--shot-menu` 会绕过菜单，保证 CI 与截图脚本行为不变。
 
 ---
@@ -864,6 +865,13 @@ EventManager.event_fired ──────────► CampusScene._on_event
 ---
 
 ## 17. 更新记录
+
+- **2026-12-17（第二轮修复：地图编辑鼠标 / F8 提示 / 读档列表 / 单 cmd 入口）**：
+  - **地图编辑拖不动**：背景、室内、碰撞/触发可视层全由 `ColorRect`（Control，默认 `MOUSE_FILTER_STOP`）铺满世界，把真实鼠标事件吃掉，`_unhandled_input` 收不到。已统一设为 `MOUSE_FILTER_IGNORE`，现在左键拖拽可正常框选。
+  - **F8 提示丢失**：`_editor_hint` 之前只由 F9 面板按钮更新。新增 `MapEditor.active_changed` 信号，F8 直开也会显示/刷新提示条。
+  - **读档列表**：主菜单「读取存档」改为先弹出存档面板，显示存档时间与章节，点选后再读取；无存档时提示。
+  - **单入口 `启动星缘.cmd`**：直接 `CreateProcess` 拉起 Godot，不经 `ShellExecute`，避开“无法验证发布者”；签名 exe 归档到 `tools/launcher_win/`。
+  - **自检**：新增 `--menu-smoke`；`--editor-smoke` 用真实输入断言 `f8_open=True / hint=True / mode1=True / mode2=True / f8_close=True`。五套 + menu 全 `PASS`。
 
 - **2026-12-17（主菜单 + 启动器精简签名 + 关键键位修复）**：
   - **修复 F8/F9/F7 键位错位**：`project.godot` 的 `physical_keycode` 原是 F11/F12/无效值，导致 `F8` 打不开地图编辑器（按 1/2、拖鼠标自然无反应）。改为 F9=4194340、F8=4194339、F7=4194338；`--editor-smoke` 增加键位绑定断言。

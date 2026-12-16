@@ -9,6 +9,8 @@ var _game: Node = null
 var _toast: Label
 var _toast_left := 0.0
 var _settings_panel: Control
+var _save_panel: Control
+var _save_list: VBoxContainer
 var _fs_check: CheckButton
 var _vol_slider: HSlider
 var _speed_slider: HSlider
@@ -22,6 +24,10 @@ func _ready() -> void:
 	if cli.has("--shot-menu"):
 		_build_ui()
 		call_deferred("_run_menu_shot")
+		return
+	if cli.has("--menu-smoke"):
+		_build_ui()
+		call_deferred("_run_menu_smoke")
 		return
 	var passthrough: Array = ["--smoke", "--map-smoke", "--editor-smoke", "--shot", "--shot-editors", "--shot-world"]
 	for flag in passthrough:
@@ -119,6 +125,7 @@ func _build_ui() -> void:
 	_ui.add_child(_toast)
 
 	_build_settings_panel()
+	_build_save_panel()
 
 
 func _mk_button(parent: Node, text: String, cb: Callable) -> void:
@@ -218,6 +225,96 @@ func _build_settings_panel() -> void:
 	box.add_child(note)
 
 
+func _build_save_panel() -> void:
+	_save_panel = Control.new()
+	_save_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_save_panel.visible = false
+	_ui.add_child(_save_panel)
+
+	var shade := ColorRect.new()
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.color = Color(0.02, 0.03, 0.06, 0.78)
+	_save_panel.add_child(shade)
+
+	var panel := PanelContainer.new()
+	panel.position = Vector2(340, 150)
+	panel.custom_minimum_size = Vector2(600, 420)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.075, 0.085, 0.135, 0.98)
+	style.set_corner_radius_all(16)
+	style.set_border_width_all(2)
+	style.border_color = Color(0.62, 0.80, 0.98, 0.72)
+	style.content_margin_left = 26
+	style.content_margin_right = 26
+	style.content_margin_top = 22
+	style.content_margin_bottom = 22
+	panel.add_theme_stylebox_override("panel", style)
+	_save_panel.add_child(panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 16)
+	panel.add_child(box)
+
+	var head := Label.new()
+	head.text = "读取存档"
+	head.add_theme_font_size_override("font_size", 28)
+	head.add_theme_color_override("font_color", Color(0.70, 0.90, 1.0))
+	box.add_child(head)
+
+	_save_list = VBoxContainer.new()
+	_save_list.add_theme_constant_override("separation", 10)
+	box.add_child(_save_list)
+
+	var back := Button.new()
+	back.text = "返回"
+	back.custom_minimum_size = Vector2(140, 44)
+	back.connect("pressed", _on_save_close)
+	box.add_child(back)
+
+
+func _refresh_save_list() -> void:
+	if _save_list == null:
+		return
+	for child in _save_list.get_children():
+		child.queue_free()
+	if not SaveManager.has_save():
+		var empty := Label.new()
+		empty.text = "暂无存档。\n先「新游戏」进入，再在游戏内按 F9 →「保存存档」。"
+		empty.add_theme_font_size_override("font_size", 18)
+		empty.add_theme_color_override("font_color", Color(0.80, 0.84, 0.92))
+		_save_list.add_child(empty)
+		return
+	var parsed: Variant = JSON.parse_string(Storage.read_text("save.json"))
+	var text := "存档 1"
+	if parsed is Dictionary:
+		var ts: Variant = (parsed as Dictionary).get("timestamp", {})
+		if ts is Dictionary:
+			text += "    %04d-%02d-%02d %02d:%02d" % [
+				int(ts.get("year", 0)), int(ts.get("month", 0)), int(ts.get("day", 0)),
+				int(ts.get("hour", 0)), int(ts.get("minute", 0))]
+		var gs: Variant = (parsed as Dictionary).get("game_state", {})
+		if gs is Dictionary:
+			text += "    第 %d 章" % int(gs.get("chapter", 1))
+	var button := Button.new()
+	button.text = text + "    [ 读 取 ]"
+	button.custom_minimum_size = Vector2(540, 56)
+	button.add_theme_font_size_override("font_size", 18)
+	button.connect("pressed", _on_save_load_pressed)
+	_save_list.add_child(button)
+
+
+func _on_save_load_pressed() -> void:
+	if SaveManager.load_game():
+		_save_panel.visible = false
+		_launch_game(true)
+	else:
+		_show_toast("读取存档失败")
+
+
+func _on_save_close() -> void:
+	_save_panel.visible = false
+
+
 func _mk_label(text: String) -> Label:
 	var label := Label.new()
 	label.text = text
@@ -234,16 +331,13 @@ func _on_new_game() -> void:
 
 
 func _on_load_game() -> void:
-	if not SaveManager.has_save():
-		_show_toast("没有找到存档，先开始新游戏吧")
-		return
-	if SaveManager.load_game():
-		_launch_game(true)
-	else:
-		_show_toast("读取存档失败")
+	_settings_panel.visible = false
+	_refresh_save_list()
+	_save_panel.visible = true
 
 
 func _on_settings() -> void:
+	_save_panel.visible = false
 	_fs_check.button_pressed = bool(_settings.get("fullscreen", false))
 	_vol_slider.value = float(_settings.get("volume", 0.8))
 	_speed_slider.value = float(_settings.get("text_speed", 1.0))
@@ -281,6 +375,20 @@ func _launch_game(skip_intro: bool) -> void:
 	if skip_intro and _game != null:
 		_game.set("skip_intro", true)
 	add_child(_game)
+
+
+func _run_menu_smoke() -> void:
+	_on_load_game()
+	await get_tree().process_frame
+	var save_panel_ok: bool = _save_panel.visible and _save_list.get_child_count() >= 1
+	_on_save_close()
+	_on_settings()
+	var settings_ok: bool = _settings_panel.visible
+	_on_settings_close()
+	print("[MENU] save_panel=", save_panel_ok, " settings_panel=", settings_ok, " has_save=", SaveManager.has_save())
+	var passed := save_panel_ok and settings_ok
+	print("[MENU] RESULT: ", "PASS" if passed else "FAIL")
+	get_tree().quit(0 if passed else 1)
 
 
 func _run_menu_shot() -> void:

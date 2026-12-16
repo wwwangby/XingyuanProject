@@ -270,6 +270,7 @@ func _build_hud() -> void:
 	_map_editor = MapEditorScript.new()
 	_map_editor.name = "MapEditor"
 	_map_editor.selection_changed.connect(_on_editor_selection)
+	_map_editor.active_changed.connect(_on_map_editor_active_changed)
 	_world.add_child(_map_editor)
 	_editor_hint = Label.new()
 	_editor_hint.position = Vector2(24, 178)
@@ -299,6 +300,9 @@ func _gameplay_blocked() -> bool:
 func _process(delta: float) -> void:
 	if _objective_label != null:
 		_objective_label.visible = not _gameplay_blocked()
+	# F8 直开编辑器时同步提示条（此前只有 F9 面板按钮会更新它）。
+	if _editor_hint != null and _editor_hint.visible and _map_editor != null:
+		_editor_hint.text = "地图编辑中（" + _map_editor.get_mode_name() + "）· 1/2 画笔 · 左键拖拽新建 / 点选拖动 · T 改判 · E 属性 · D 复制 · Del 删除 · F8 退出"
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		_toast_label.visible = true
@@ -488,6 +492,7 @@ func _rebuild_map_visuals() -> void:
 	bg.name = "Background"
 	bg.color = MapManager.get_background_color()
 	bg.size = MapManager.get_world_size()
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scenery_layer.add_child(bg)
 	var interior: Dictionary = MapManager.current_map.get("interior", {})
 	# 室内没有底图时走程序化房间，不再把校园室外图拉伸进教室。
@@ -615,6 +620,7 @@ func _draw_rect(parent: Node2D, rect: Variant, color: Color) -> void:
 	r.position = Vector2(float(rect[0]), float(rect[1]))
 	r.size = Vector2(float(rect[2]), float(rect[3]))
 	r.color = color
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(r)
 
 ## 把 collision_boxes 里的 [x,y,w,h] 真正建成 StaticBody2D 墙体，玩家 move_and_slide 无法穿过。
@@ -824,18 +830,22 @@ func _on_event_fired(event_id: String, dialogue_id: String) -> void:
 func _on_debug_scene(scene_id: String) -> void:
 	_handle_scene_request(scene_id, {})
 
+func _on_map_editor_active_changed(active: bool) -> void:
+	if _editor_hint == null or _sel_hint == null:
+		return
+	_editor_hint.visible = active
+	_sel_hint.visible = active
+	if active:
+		_editor_hint.text = "地图编辑中（" + _map_editor.get_mode_name() + "）· 1/2 画笔 · 左键拖拽新建 / 点选拖动 · T 改判 · E 属性 · D 复制 · Del 删除 · F8 退出"
+		_hint_label.text = ""
+	else:
+		_hint_label.text = "地图编辑已关闭"
+
+
 func _on_request_editor_toggle() -> void:
 	if _map_editor == null:
 		return
 	_map_editor.set_active(not _map_editor.is_active())
-	_editor_hint.visible = _map_editor.is_active()
-	_editor_hint.text = "地图编辑中（" + _map_editor.get_mode_name() + "）· 1/2 画笔 · 左键拖拽新建 / 点选拖动已有 · T 改判类型 · E 属性 · D 复制 · Del 删除 · F8 退出"
-	_sel_hint.visible = _map_editor.is_active()
-	# 编辑中 _hint_label 留空：编辑指令已经在 _editor_hint（青色那行）里，别重复刷屏
-	if _map_editor.is_active():
-		_hint_label.text = ""
-	else:
-		_hint_label.text = "地图编辑已关闭"
 
 
 func _on_request_map_save() -> void:
@@ -1009,14 +1019,16 @@ func run_editor_smoke_test() -> void:
 		_map_editor.set_active(false)
 		_map_editor._unhandled_input(_smoke_key(KEY_F8))
 		var f8_opens: bool = _map_editor.is_active()
+		var hint_open: bool = _editor_hint.visible
 		_map_editor._unhandled_input(_smoke_key(KEY_1))
 		var mode1: bool = _map_editor.get_mode_name() == "触发器"
 		_map_editor._unhandled_input(_smoke_key(KEY_2))
 		var mode2: bool = _map_editor.get_mode_name() == "碰撞箱"
 		_map_editor._unhandled_input(_smoke_key(KEY_F8))
 		var f8_closes: bool = not _map_editor.is_active()
-		input_ok = f8_opens and mode1 and mode2 and f8_closes
-		print("[EDITOR] input f8_open=", f8_opens, " mode1=", mode1, " mode2=", mode2, " f8_close=", f8_closes)
+		var hint_closed: bool = not _editor_hint.visible
+		input_ok = f8_opens and hint_open and mode1 and mode2 and f8_closes and hint_closed
+		print("[EDITOR] input f8_open=", f8_opens, " hint=", hint_open, " mode1=", mode1, " mode2=", mode2, " f8_close=", f8_closes)
 	var ok_rect := false
 	var ok_conv := false
 	var ok_sel := false

@@ -32,20 +32,19 @@
 
 | 方式 | 位置 |
 |---|---|
-| **双击启动器（唯一入口）** | 项目根 `启动星缘.exe`（已本机签名，发行者 Xingyuan Studio） |
-| 控制台排错 | `.\启动星缘.exe --debug`（完整日志） |
+| **双击启动器（唯一入口）** | 项目根 `启动星缘.cmd`（直接拉起 Godot，不经 ShellExecute，不再弹“无法验证发布者”） |
+| 控制台排错 | `.\启动星缘.cmd --debug`（完整日志） |
 | 手动 | `tools\Godot4.7.2\Godot_v4.7.2-stable_win64.exe --path C:\Files\XingyuanProject\Xingyuan` |
 
 > 引擎本体在 `tools\Godot4.7.2\`（便携版，不用另外安装 Godot）。
-> 旧的 `启动星缘.bat` / `启动星缘_调试.bat` / `启动星缘.lnk` 已归档到 `tools\launcher_win\legacy\`，**根目录只留一个 `.exe`**。
-> `启动星缘.exe` 已用本机自签名证书签名并加入“受信任的根/发布者”，`Get-AuthenticodeSignature` 为 **Valid**，不再弹“无法验证发布者”。源码在 `tools/launcher_win/Launcher.cs`，重编译见 `Xingyuan/README.md` §2.1。
+> 旧的 `启动星缘.exe`（已本机签名，发行者 Xingyuan Studio）/`.bat`/`.lnk` 已归档到 `tools\launcher_win\`，**根目录只留一个 `.cmd`**。若桌面旧快捷方式失效，请重新指向 `启动星缘.cmd`。
 
 ## 本次更新（2026-12-17 · 主菜单 / 单启动器 / 键位修复）
 
-- **主菜单**：启动先进菜单——**新游戏 / 读取存档 / 设置 / 退出**，从菜单进入校园；自检参数绕过菜单。
-- **启动器精简**：根目录只保留一个 `启动星缘.exe`。
-- **签名消弹窗**：`启动星缘.exe` 已本机签名（Xingyuan Studio），受信任根/发布者已导入，签名 **Valid**。
-- **修复地图编辑器打不开**：`project.godot` 的 F8/F9/F7 `physical_keycode` 原为 F11/F12/无效值，已改为正确的 F8/F9/F7；现在按 F8 打开编辑器、`1/2` 切画笔、按住左键拖拽即可框选。
+- **主菜单**：启动先进菜单——**新游戏 / 读取存档 / 设置 / 退出**；「读取存档」会先列出存档（时间/章节）再读取，不直接进游戏；自检参数绕过菜单。
+- **启动器精简**：根目录只保留一个 `启动星缘.cmd`（直接拉起 Godot，绕开“无法验证发布者”）。
+- **地图编辑器修复**：F8 提示恢复；背景/室内/碰撞可视层等 `ColorRect`（Control）改为 `MOUSE_FILTER_IGNORE`，鼠标不再被吃掉，**拖拽可正常框选**。
+- **修复键位**：`project.godot` 的 F8/F9/F7 `physical_keycode` 已改为正确值；`--editor-smoke` 用真实输入断言 F8 开/1/2 切画笔/F8 关全部生效。
 - **F7 剧情编辑器**：README 增补逐按钮说明与加选项示例。
 
 ## 本次更新（2026-12-14 · 数据补全）
