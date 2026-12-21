@@ -21,6 +21,12 @@ const COL_BOX := Color(1.0, 0.45, 0.2, 0.85)
 const COL_SEL := Color(0.35, 1.0, 0.55, 1.0)
 const COL_DRAFT := Color(1.0, 0.95, 0.2, 0.9)
 
+const PAN_SPEED := 700.0
+const ZOOM_MIN := 0.25
+const ZOOM_MAX := 4.0
+const ZOOM_STEP := 1.15
+const HANDLE_PX := 10.0
+
 var _map_id := ""
 var _mode: int = MODE.TRIGGER
 var _active := false
@@ -43,6 +49,13 @@ var _moving := false
 var _move_from := Vector2.ZERO
 var _move_orig := Rect2()
 
+var _resizing := false
+var _resize_handle := ""
+var _resize_orig := Rect2()
+var _zoom := 1.0
+var _pan := Vector2.ZERO
+var _world_node: Node2D = null
+
 var _ui: CanvasLayer
 var _props: AcceptDialog
 var _p_kind: OptionButton
@@ -61,10 +74,12 @@ var _font: Font = null
 func _ready() -> void:
 	z_index = 100
 	set_process_unhandled_input(true)
+	set_process(true)
 	_font = load(FONT_PATH) as Font
 	if _font == null:
 		_font = ThemeDB.fallback_font
 	_build_ui()
+	_ensure_world()
 	set_active(false)
 
 
@@ -166,8 +181,16 @@ func bind_map(map_id: String) -> void:
 func set_active(value: bool) -> void:
 	_active = value
 	visible = value
+	_ensure_world()
 	if not value and _props != null:
 		_props.hide()
+	if _world_node != null:
+		if value:
+			_zoom = 1.0
+			_world_node.scale = Vector2.ONE
+			_pan = _world_node.position
+		else:
+			_world_node.scale = Vector2.ONE
 	queue_redraw()
 	active_changed.emit(value)
 
@@ -436,24 +459,44 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		var p := get_global_mouse_position() - _world_origin()
-		if mb.button_index == MOUSE_BUTTON_LEFT:
+		var p := _mouse_world()
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			_zoom_at(p, ZOOM_STEP)
+			get_viewport().set_input_as_handled()
+			return
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			_zoom_at(p, 1.0 / ZOOM_STEP)
+			get_viewport().set_input_as_handled()
+			return
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
-				var hit := _pick_at(p)
-				if not hit.is_empty():
-					_select(hit)
-					_moving = true
-					_move_from = p
-					_move_orig = hit["rect"]
+				var handle := _handle_at(p)
+				if handle != "":
+					var selection := get_selection()
+					if not selection.is_empty():
+						_resizing = true
+						_resize_handle = handle
+						_resize_orig = selection["rect"]
 				else:
-					_clear_selection()
-					_drawing = true
-					_start = p
-					_cur = p
+					var hit := _pick_at(p)
+					if not hit.is_empty():
+						_select(hit)
+						_moving = true
+						_move_from = p
+						_move_orig = hit["rect"]
+					else:
+						_clear_selection()
+						_drawing = true
+						_start = p
+						_cur = p
 			else:
 				if _drawing:
 					_drawing = false
 					_commit_rect(_start, p)
+				elif _resizing:
+					_resizing = false
+					apply_to_map()
+					rects_changed.emit()
 				elif _moving:
 					_moving = false
 					apply_to_map()
@@ -464,13 +507,126 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		if _drawing:
-			_cur = get_global_mouse_position() - _world_origin()
+			_cur = _mouse_world()
 			queue_redraw()
+		elif _resizing:
+			_resize_to(_mouse_world())
 		elif _moving:
-			var mp := get_global_mouse_position() - _world_origin()
+			var mp := _mouse_world()
 			var d := mp - _move_from
 			if abs(d.x) >= 1.0 or abs(d.y) >= 1.0:
 				_move_selected_to(Rect2(_move_orig.position + d, _move_orig.size))
+
+
+func _ensure_world() -> void:
+	if _world_node == null:
+		_world_node = get_parent() as Node2D
+
+
+func _screen_mouse() -> Vector2:
+	return get_viewport().get_mouse_position()
+
+
+## 屏幕鼠标 → 世界局部坐标（自动考虑缩放与平移）。
+func _mouse_world() -> Vector2:
+	_ensure_world()
+	if _world_node == null:
+		return Vector2.ZERO
+	return _world_node.to_local(_screen_mouse())
+
+
+func _process(delta: float) -> void:
+	if not _active:
+		return
+	_ensure_world()
+	if _world_node == null:
+		return
+	var dir := Vector2.ZERO
+	if Input.is_action_pressed("move_left"):
+		dir.x += 1.0
+	if Input.is_action_pressed("move_right"):
+		dir.x -= 1.0
+	if Input.is_action_pressed("move_up"):
+		dir.y += 1.0
+	if Input.is_action_pressed("move_down"):
+		dir.y -= 1.0
+	if dir != Vector2.ZERO:
+		_world_node.position += dir.normalized() * PAN_SPEED * delta
+		_pan = _world_node.position
+		queue_redraw()
+
+
+## 以世界点 local_before 为中心缩放，保证该点仍在鼠标下。
+func _zoom_at(local_before: Vector2, factor: float) -> void:
+	_ensure_world()
+	if _world_node == null:
+		return
+	var new_zoom := clampf(_zoom * factor, ZOOM_MIN, ZOOM_MAX)
+	if absf(new_zoom - _zoom) < 0.0001:
+		return
+	_zoom = new_zoom
+	_world_node.scale = Vector2(_zoom, _zoom)
+	_world_node.position = _screen_mouse() - local_before * _zoom
+	_pan = _world_node.position
+	queue_redraw()
+
+
+## 返回鼠标所在的选择框手柄（tl/tr/bl/br/t/b/l/r），不在手柄上返回空串。
+func _handle_at(p: Vector2) -> String:
+	var selection := get_selection()
+	if selection.is_empty():
+		return ""
+	var r: Rect2 = selection["rect"]
+	var t := HANDLE_PX / maxf(_zoom, 0.001)
+	var near_l := absf(p.x - r.position.x) <= t
+	var near_r := absf(p.x - r.end.x) <= t
+	var near_t := absf(p.y - r.position.y) <= t
+	var near_b := absf(p.y - r.end.y) <= t
+	var in_x := p.x >= r.position.x - t and p.x <= r.end.x + t
+	var in_y := p.y >= r.position.y - t and p.y <= r.end.y + t
+	if near_l and near_t:
+		return "tl"
+	if near_r and near_t:
+		return "tr"
+	if near_l and near_b:
+		return "bl"
+	if near_r and near_b:
+		return "br"
+	if near_t and in_x:
+		return "t"
+	if near_b and in_x:
+		return "b"
+	if near_l and in_y:
+		return "l"
+	if near_r and in_y:
+		return "r"
+	return ""
+
+
+## 拖手柄时按当前鼠标位置重算矩形；最小尺寸 MIN_SIZE。
+func _resize_to(p: Vector2) -> void:
+	var o := _resize_orig
+	var left := o.position.x
+	var right := o.end.x
+	var top := o.position.y
+	var bottom := o.end.y
+	if _resize_handle.find("l") >= 0:
+		left = p.x
+	if _resize_handle.find("r") >= 0:
+		right = p.x
+	if _resize_handle.find("t") >= 0:
+		top = p.y
+	if _resize_handle.find("b") >= 0:
+		bottom = p.y
+	var x := minf(left, right)
+	var y := minf(top, bottom)
+	var w := maxf(absf(right - left), MIN_SIZE)
+	var h := maxf(absf(bottom - top), MIN_SIZE)
+	_move_selected_to(Rect2(Vector2(x, y), Vector2(w, h)))
+
+
+func get_zoom() -> float:
+	return _zoom
 
 
 func _world_origin() -> Vector2:
@@ -746,14 +902,18 @@ func _draw_selection(r: Rect2) -> void:
 	var outer := Rect2(r.position - Vector2(pad, pad), r.size + Vector2(pad * 2.0, pad * 2.0))
 	draw_rect(outer, COL_SEL, false, 2.0)
 	var hs := 5.0
-	var corners := [
+	var handles := [
 		outer.position,
 		outer.position + Vector2(outer.size.x, 0),
 		outer.position + Vector2(0, outer.size.y),
 		outer.position + outer.size,
+		outer.position + Vector2(outer.size.x * 0.5, 0),
+		outer.position + Vector2(outer.size.x * 0.5, outer.size.y),
+		outer.position + Vector2(0, outer.size.y * 0.5),
+		outer.position + Vector2(outer.size.x, outer.size.y * 0.5),
 	]
-	for corner in corners:
-		draw_rect(Rect2(corner - Vector2(hs, hs), Vector2(hs * 2.0, hs * 2.0)), COL_SEL, true)
+	for handle in handles:
+		draw_rect(Rect2(handle - Vector2(hs, hs), Vector2(hs * 2.0, hs * 2.0)), COL_SEL, true)
 
 
 func _draw_box(r: Rect2, c: Color) -> void:

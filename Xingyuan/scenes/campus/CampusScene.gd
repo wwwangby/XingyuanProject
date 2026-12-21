@@ -302,7 +302,7 @@ func _process(delta: float) -> void:
 		_objective_label.visible = not _gameplay_blocked()
 	# F8 直开编辑器时同步提示条（此前只有 F9 面板按钮会更新它）。
 	if _editor_hint != null and _editor_hint.visible and _map_editor != null:
-		_editor_hint.text = "地图编辑中（" + _map_editor.get_mode_name() + "）· 1/2 画笔 · 左键拖拽新建 / 点选拖动 · T 改判 · E 属性 · D 复制 · Del 删除 · F8 退出"
+		_editor_hint.text = ("地图编辑中（" + _map_editor.get_mode_name() + "）· 1/2 画笔 · 左键拖拽新建 / 点选拖动 · 拖边缘改大小 · 滚轮缩放 %.1fx · WASD 平移 · T 改判 · E 属性 · D 复制 · Del 删除 · F8 退出") % _map_editor.get_zoom()
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		_toast_label.visible = true
@@ -836,10 +836,14 @@ func _on_map_editor_active_changed(active: bool) -> void:
 	_editor_hint.visible = active
 	_sel_hint.visible = active
 	if active:
-		_editor_hint.text = "地图编辑中（" + _map_editor.get_mode_name() + "）· 1/2 画笔 · 左键拖拽新建 / 点选拖动 · T 改判 · E 属性 · D 复制 · Del 删除 · F8 退出"
+		_editor_hint.text = ("地图编辑中（" + _map_editor.get_mode_name() + "）· 1/2 画笔 · 左键拖拽新建 / 点选拖动 · 拖边缘改大小 · 滚轮缩放 %.1fx · WASD 平移 · T 改判 · E 属性 · D 复制 · Del 删除 · F8 退出") % _map_editor.get_zoom()
 		_hint_label.text = ""
 	else:
 		_hint_label.text = "地图编辑已关闭"
+		# 退出编辑器：恢复世界缩放与相机，避免残留缩放/平移。
+		_world.scale = Vector2.ONE
+		_cam_init = false
+		_keep_player_in_view()
 
 
 func _on_request_editor_toggle() -> void:
@@ -1029,6 +1033,23 @@ func run_editor_smoke_test() -> void:
 		var hint_closed: bool = not _editor_hint.visible
 		input_ok = f8_opens and hint_open and mode1 and mode2 and f8_closes and hint_closed
 		print("[EDITOR] input f8_open=", f8_opens, " hint=", hint_open, " mode1=", mode1, " mode2=", mode2, " f8_close=", f8_closes)
+	# 缩放 / 拖边缘改大小
+	var zoom_ok := false
+	var resize_ok := false
+	if _map_editor != null:
+		_map_editor.set_active(true)
+		_map_editor._zoom_at(Vector2(400, 300), 1.5)
+		zoom_ok = _map_editor.get_zoom() > 1.1
+		var probe := Rect2(Vector2(300, 300), Vector2(120, 80))
+		_map_editor.create_rect(probe, false)
+		var handle_hit: String = _map_editor._handle_at(probe.position)
+		_map_editor._resize_handle = "br"
+		_map_editor._resize_orig = probe
+		_map_editor._resize_to(probe.end + Vector2(50, 40))
+		var after: Rect2 = _map_editor.get_selection()["rect"]
+		resize_ok = handle_hit == "tl" and after.size.x > probe.size.x and after.size.y > probe.size.y
+		_map_editor.set_active(false)
+		print("[EDITOR] zoom_ok=", zoom_ok, " handle_hit=", handle_hit, " resize_ok=", resize_ok)
 	var ok_rect := false
 	var ok_conv := false
 	var ok_sel := false
@@ -1071,7 +1092,7 @@ func run_editor_smoke_test() -> void:
 		var stored := StoryManager.chapters.has(gid)
 		print("[EDITOR] overlay_dropped=", not stored)
 		ok_overlay = ok_overlay and not stored
-	var passed := bind_ok and input_ok and ok_rect and ok_conv and ok_sel and ok_map_save and ok_story and ok_overlay
+	var passed := bind_ok and input_ok and zoom_ok and resize_ok and ok_rect and ok_conv and ok_sel and ok_map_save and ok_story and ok_overlay
 	print("[EDITOR] RESULT: ", "PASS" if passed else "FAIL")
 	get_tree().quit(0 if passed else 1)
 
