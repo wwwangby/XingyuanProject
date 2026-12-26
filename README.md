@@ -33,12 +33,12 @@
 
 | 方式 | 位置 |
 |---|---|
-| **双击启动器（唯一入口）** | 项目根 `启动星缘.cmd`（直接拉起 Godot，不经 ShellExecute，不再弹“无法验证发布者”） |
-| 控制台排错 | `.\启动星缘.cmd --debug`（完整日志） |
+| **双击启动器（推荐）** | **桌面 `星缘.cmd`**（受信任位置，绝对路径启动本项目，不再弹“无法验证发布者”） |
 | 手动 | `tools\Godot4.7.2\Godot_v4.7.2-stable_win64.exe --path C:\Files\XingyuanProject\Xingyuan` |
 
 > 引擎本体在 `tools\Godot4.7.2\`（便携版，不用另外安装 Godot）。
-> 旧的 `启动星缘.exe`（已本机签名，发行者 Xingyuan Studio）/`.bat`/`.lnk` 已归档到 `tools\launcher_win\`，**根目录只留一个 `.cmd`**。若桌面旧快捷方式失效，请重新指向 `启动星缘.cmd`。
+> **为什么启动器在桌面**：`C:\Files` 被 Windows 安全策略判为“不受信任区域”，放在该目录的 `.exe/.cmd` 双击必弹“打开文件-安全警告（无法验证发布者）”；同一脚本放到桌面/用户目录则不弹。故启动器固定放桌面，项目根只留 `如何启动.txt`。旧的 exe/bat/lnk/cmd 均归档在 `tools\launcher_win\`。
+> 若把整个项目移到普通本地目录（如 `C:\Users\你\Documents\Xingyuan`），也可把启动器放回项目根，不再弹窗。
 
 ## 本次更新（2026-12-17 · 主菜单 / 单启动器 / 键位修复）
 
